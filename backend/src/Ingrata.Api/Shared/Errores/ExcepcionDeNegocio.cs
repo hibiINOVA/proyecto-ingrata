@@ -11,6 +11,7 @@ public static class CodigosError
     public const string DatosInvalidos = "DATOS_INVALIDOS";
     public const string YaAnulado = "YA_ANULADO";
     public const string ModificacionProhibida = "MODIFICACION_PROHIBIDA";
+    public const string LimiteAlcanzado = "LIMITE_ALCANZADO";
     public const string ErrorInterno = "ERROR_INTERNO";
 }
 

@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Ingrata.Api.Modules.Catalog;
 
+/// <summary>Catalogo de productos: busqueda, alta, edicion y baja logica.</summary>
 [ApiController]
 [Route("api/productos")]
 public class ProductosController : ControllerBase
@@ -20,16 +21,25 @@ public class ProductosController : ControllerBase
         _bitacora = bitacora;
     }
 
+    /// <summary>
+    /// Busca productos por texto libre (SKU o nombre), marca, categoria y estado.
+    /// Incluye la existencia actual calculada del producto.
+    /// </summary>
     [HttpGet]
     [Authorize]
+    [ProducesResponseType(typeof(List<ProductoDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<List<ProductoDto>>> Listar([FromQuery] ProductoFiltros filtros)
     {
         var lista = await _catalogo.ListarProductosAsync(filtros);
         return Ok(lista.Select(Mapear).ToList());
     }
 
+    /// <summary>Devuelve un producto por id, con su existencia actual.</summary>
+    /// <response code="404">No existe el producto.</response>
     [HttpGet("{id:int}")]
     [Authorize]
+    [ProducesResponseType(typeof(ProductoDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ProductoDto>> PorId(int id)
     {
         var producto = await _catalogo.PorIdProductoAsync(id);
@@ -38,8 +48,15 @@ public class ProductosController : ControllerBase
         return Ok(Mapear(producto));
     }
 
+    /// <summary>
+    /// Da de alta un producto con SKU unico. Marca y categoria deben existir y estar activas.
+    /// </summary>
+    /// <response code="201">Producto creado.</response>
+    /// <response code="409">Ya existe un producto con ese SKU.</response>
     [HttpPost]
     [Authorize(Roles = "Administrador")]
+    [ProducesResponseType(typeof(ProductoDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<ProductoDto>> Alta([FromBody] ProductoRequest solicitud)
     {
         var sku = solicitud.Sku.Trim();
@@ -58,8 +75,17 @@ public class ProductosController : ControllerBase
         return Created($"/api/productos/{producto.Id}", Mapear(creado!));
     }
 
+    /// <summary>
+    /// Edita datos del producto. La unidad no puede cambiarse si el producto ya tiene
+    /// movimientos historicos (409 MODIFICACION_PROHIBIDA).
+    /// </summary>
+    /// <response code="404">No existe el producto.</response>
+    /// <response code="409">SKU duplicado o producto con movimientos que impiden cambiar la unidad.</response>
     [HttpPut("{id:int}")]
     [Authorize(Roles = "Administrador")]
+    [ProducesResponseType(typeof(ProductoDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<ProductoDto>> Editar(int id, [FromBody] ProductoRequest solicitud)
     {
         var producto = await _catalogo.PorIdProductoAsync(id);
@@ -89,8 +115,12 @@ public class ProductosController : ControllerBase
         return Ok(Mapear(editado!));
     }
 
+    /// <summary>Activa o desactiva un producto (baja logica; los inactivos no aceptan movimientos).</summary>
+    /// <response code="404">No existe el producto.</response>
     [HttpPatch("{id:int}/estado")]
     [Authorize(Roles = "Administrador")]
+    [ProducesResponseType(typeof(ProductoDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ProductoDto>> CambiarEstado(int id, [FromBody] CambiarEstadoRequest solicitud)
     {
         var producto = await _catalogo.PorIdProductoAsync(id);

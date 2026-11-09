@@ -11,6 +11,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Ingrata.Api.Modules.Auth;
 
+/// <summary>Gestion de usuarios y roles (solo Administrador).</summary>
 [ApiController]
 [Route("api/usuarios")]
 [Authorize(Roles = "Administrador")]
@@ -27,14 +28,20 @@ public class UsuariosController : ControllerBase
         _bitacora = bitacora;
     }
 
+    /// <summary>Lista todos los usuarios con su rol y estado.</summary>
     [HttpGet]
+    [ProducesResponseType(typeof(List<UsuarioDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<List<UsuarioDto>>> Listar()
     {
         var lista = await _usuarios.ListarAsync();
         return Ok(lista.Select(Mapear).ToList());
     }
 
+    /// <summary>Devuelve un usuario por su identificador interno.</summary>
+    /// <response code="404">No existe ningun usuario con ese id.</response>
     [HttpGet("{id:int}")]
+    [ProducesResponseType(typeof(UsuarioDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<UsuarioDto>> PorId(int id)
     {
         var usuario = await _usuarios.PorIdAsync(id);
@@ -43,7 +50,15 @@ public class UsuariosController : ControllerBase
         return Ok(Mapear(usuario));
     }
 
+    /// <summary>
+    /// Crea un usuario. La contrasena se almacena como hash PBKDF2-SHA256 con sal individual
+    /// (nunca en claro).
+    /// </summary>
+    /// <response code="201">Usuario creado.</response>
+    /// <response code="409">Ya existe un usuario con ese identificador.</response>
     [HttpPost]
+    [ProducesResponseType(typeof(UsuarioDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<UsuarioDto>> Alta([FromBody] CrearUsuarioRequest solicitud)
     {
         await ValidarRolAsync(solicitud.RolId);
@@ -60,7 +75,11 @@ public class UsuariosController : ControllerBase
         return CreatedAtAction(nameof(PorId), new { id = usuario.Id }, Mapear(usuario));
     }
 
+    /// <summary>Actualiza nombre, rol y (opcionalmente) la contrasena del usuario.</summary>
+    /// <response code="404">No existe el usuario.</response>
     [HttpPut("{id:int}")]
+    [ProducesResponseType(typeof(UsuarioDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<UsuarioDto>> Editar(int id, [FromBody] EditarUsuarioRequest solicitud)
     {
         var usuario = await _usuarios.PorIdAsync(id);
@@ -79,7 +98,13 @@ public class UsuariosController : ControllerBase
         return Ok(Mapear(actualizado!));
     }
 
+    /// <summary>Activa o desactiva una cuenta. Protege la cuenta propia y al ultimo administrador.</summary>
+    /// <response code="404">No existe el usuario.</response>
+    /// <response code="409">Intento de desactivar la cuenta propia o al ultimo administrador.</response>
     [HttpPatch("{id:int}/estado")]
+    [ProducesResponseType(typeof(UsuarioDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<UsuarioDto>> CambiarEstado(int id, [FromBody] CambiarEstadoRequest solicitud)
     {
         var usuario = await _usuarios.PorIdAsync(id);

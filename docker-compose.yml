@@ -40,6 +40,12 @@ services:
       Jwt__Audience: ${Jwt__Audience:-InventarioIngrata}
       App__TimeZone: ${App__TimeZone:-America/Mexico_City}
       App__PermitirMermaAlmacenista: ${App__PermitirMermaAlmacenista:-true}
+      App__LoginMaxIntentos: ${App__LoginMaxIntentos:-5}
+      App__LoginVentanaMinutos: ${App__LoginVentanaMinutos:-5}
+      App__TelemetriaColaCapacidad: ${App__TelemetriaColaCapacidad:-1000}
+      App__DemoIncrementos: ${App__DemoIncrementos:-100}
+      App__DemoTareas: ${App__DemoTareas:-20}
+      App__DemoConcurrenciaMaxima: ${App__DemoConcurrenciaMaxima:-4}
       BOOTSTRAP_ADMIN_ID: ${BOOTSTRAP_ADMIN_ID:-}
       BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
       Cors__AllowedOrigin: ${CORS_ORIGIN:-http://localhost:4200}

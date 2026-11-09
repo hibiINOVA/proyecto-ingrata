@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Ingrata.Api.Modules.Dashboard;
 
+/// <summary>Resumen de existencias y totales de movimientos.</summary>
 [ApiController]
 [Route("api")]
 [Authorize]
@@ -15,11 +16,17 @@ public class DashboardController : ControllerBase
 
     public DashboardController(IDashboardService dashboard) => _dashboard = dashboard;
 
+    /// <summary>
+    /// Devuelve existencias por producto y totales de entradas, entregas y mermas,
+    /// con filtros de fecha opcionales y la hora local ya convertida.
+    /// </summary>
     [HttpGet("dashboard")]
+    [ProducesResponseType(typeof(DashboardDto), StatusCodes.Status200OK)]
     public async Task<ActionResult<DashboardDto>> Obtener([FromQuery] FiltroDashboard filtro)
         => Ok(await _dashboard.ObtenerAsync(filtro));
 }
 
+/// <summary>Fila de la bitacora de auditoria.</summary>
 public class BitacoraDto
 {
     public long Id { get; set; }
@@ -30,6 +37,7 @@ public class BitacoraDto
     public string? Detalle { get; set; }
 }
 
+/// <summary>Bitacora de auditoria: accesos, cambios de catalogo y usuarios (solo Administrador).</summary>
 [ApiController]
 [Route("api/bitacora")]
 [Authorize(Roles = "Administrador")]
@@ -39,7 +47,9 @@ public class BitacoraController : ControllerBase
 
     public BitacoraController(IngrataDbContext db) => _db = db;
 
+    /// <summary>Devuelve la bitacora paginada, del evento mas reciente al mas antiguo.</summary>
     [HttpGet]
+    [ProducesResponseType(typeof(RespuestaPaginada<BitacoraDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<RespuestaPaginada<BitacoraDto>>> Listar([FromQuery] int pagina = 1)
     {
         pagina = Math.Max(1, pagina);

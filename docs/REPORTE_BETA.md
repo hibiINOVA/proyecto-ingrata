@@ -83,3 +83,20 @@ cd frontend && npm install && npm start                      # UI en :4200
 ## 6. Supuestos
 
 Ver [docs/SUPUESTOS.md](SUPUESTOS.md) (sección 15 del plan resuelta con los valores por defecto + vacíos detectados).
+
+## 7. Ampliación posterior (2026-11-08)
+
+Se amplió la beta con los tres ejes de «API y documentación / seguridad / concurrencia»
+(documentación completa en [ARQUITECTURA_API_SEGURIDAD_CONCURRENCIA.md](ARQUITECTURA_API_SEGURIDAD_CONCURRENCIA.md)):
+
+- **Contrato OpenAPI/Swagger:** Swagger UI en `/docs`, contrato en `/openapi/v1.json` y copia
+  versionada en `docs/openapi.json` (regenerable con `dotnet run --project src/Ingrata.Api --
+  --dump-openapi ../../docs/openapi.json`). 24 rutas / 30 operaciones documentadas con esquema
+  `Bearer` y respuestas de error.
+- **Seguridad:** bloqueo por fuerza bruta en login (`429 LIMITE_ALCANZADO`, 5 fallos / 5 min por
+  usuario+IP) y cabeceras de seguridad HTTP (`nosniff`, `X-Frame-Options`, `Referrer-Policy`, …).
+- **Concurrencia y memoria:** cola **acotada** de telemetría con consumidor único
+  (`Channel` + `BackgroundService`, sin hilos bloqueados ni memoria sin tope), contadores con
+  `Interlocked`, depuración periódica del estado en memoria y endpoint de demostración
+  `POST /api/concurrencia/demo`.
+- **Pruebas:** +10 (`API-01…API-05`, `CON-01…CON-05`) → **39/39 en verde** (3 corridas consecutivas).

@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Ingrata.Api.Modules.Catalog;
 
+/// <summary>Marcas de producto (lectura autenticada; escritura solo Administrador).</summary>
 [ApiController]
 [Route("api/marcas")]
 public class MarcasController : ControllerBase
@@ -21,16 +22,23 @@ public class MarcasController : ControllerBase
         _bitacora = bitacora;
     }
 
+    /// <summary>Lista las marcas, opcionalmente filtradas por estado.</summary>
     [HttpGet]
     [Authorize]
+    [ProducesResponseType(typeof(List<MarcaDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<List<MarcaDto>>> Listar([FromQuery] bool? activo)
     {
         var lista = await _catalogo.ListarMarcasAsync(activo);
         return Ok(lista.Select(m => new MarcaDto { Id = m.Id, Nombre = m.Nombre, Activo = m.Activo }).ToList());
     }
 
+    /// <summary>Crea una marca con nombre unico.</summary>
+    /// <response code="201">Marca creada.</response>
+    /// <response code="409">Ya existe una marca con ese nombre.</response>
     [HttpPost]
     [Authorize(Roles = "Administrador")]
+    [ProducesResponseType(typeof(MarcaDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<MarcaDto>> Alta([FromBody] MarcaRequest solicitud)
     {
         var nombre = solicitud.Nombre.Trim();
@@ -45,8 +53,14 @@ public class MarcasController : ControllerBase
             new MarcaDto { Id = marca.Id, Nombre = marca.Nombre, Activo = marca.Activo });
     }
 
+    /// <summary>Renombra una marca.</summary>
+    /// <response code="404">No existe la marca.</response>
+    /// <response code="409">El nombre ya pertenece a otra marca.</response>
     [HttpPut("{id:int}")]
     [Authorize(Roles = "Administrador")]
+    [ProducesResponseType(typeof(MarcaDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<MarcaDto>> Editar(int id, [FromBody] MarcaRequest solicitud)
     {
         var marca = await _catalogo.PorIdMarcaAsync(id);
@@ -65,8 +79,12 @@ public class MarcasController : ControllerBase
         return Ok(new MarcaDto { Id = id, Nombre = actualizada!.Nombre, Activo = actualizada.Activo });
     }
 
+    /// <summary>Activa o desactiva una marca (baja logica).</summary>
+    /// <response code="404">No existe la marca.</response>
     [HttpPatch("{id:int}/estado")]
     [Authorize(Roles = "Administrador")]
+    [ProducesResponseType(typeof(MarcaDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<MarcaDto>> CambiarEstado(int id, [FromBody] CambiarEstadoRequest solicitud)
     {
         var marca = await _catalogo.PorIdMarcaAsync(id);

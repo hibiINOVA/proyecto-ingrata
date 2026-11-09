@@ -34,6 +34,23 @@ curl -X POST http://localhost:8090/api/auth/login \
 - **API:** `http://localhost:8090` (variable `API_PORT` en `.env`; 8090 por defecto porque 8080 suele estar ocupado)
 - **SQL Server:** `localhost:1433` (solo para desarrollos locales; la API usa el host `db`)
 
+## Documentación de la API (Swagger / OpenAPI)
+
+- **Swagger UI:** `http://localhost:8090/docs` (probar autorización directamente desde el navegador).
+- **Contrato OpenAPI 3.0:** `http://localhost:8090/openapi/v1.json` · copia versionada en [`docs/openapi.json`](docs/openapi.json).
+- **Regenerar el contrato** tras cambiar controladores:
+
+```bash
+cd backend
+dotnet run --project src/Ingrata.Api -- --dump-openapi ../../docs/openapi.json
+```
+
+El contrato se deriva del código (comentarios XML + atributos) e incluye el esquema `Bearer`,
+los `tags` por recurso y las respuestas de error `400/401/403/404/409/429`. También puede
+importarse a Postman tal cual o servirse con Redoc. Detalle completo en
+[`docs/ARQUITECTURA_API_SEGURIDAD_CONCURRENCIA.md`](docs/ARQUITECTURA_API_SEGURIDAD_CONCURRENCIA.md).
+
+
 ### Alta inicial del Administrador (RD-05)
 
 Al arrancar, si la base no tiene ningún usuario con rol Administrador, la API crea la cuenta con `BOOTSTRAP_ADMIN_ID` / `BOOTSTRAP_ADMIN_PASSWORD` y la registra en la bitácora. Si faltan las variables, no se crea ninguna cuenta y se registra una advertencia en el log. **No existe usuario con contraseña por defecto en los scripts de base de datos.**
@@ -55,7 +72,14 @@ cd backend
 dotnet test        # requiere Docker: levanta SQL Server 2022 con Testcontainers
 ```
 
-Cobertura: PT-01, PT-02, PT-03, PT-06, PT-07, PT-10 a PT-18, PT-21, PT-28, PT-38, idempotencia por `requestId` y escenarios HU-04, HU-05, HU-07, HU-08, HU-18, HU-19 a HU-21 y bitácora (sección 12 del plan).
+Cobertura: PT-01, PT-02, PT-03, PT-06, PT-07, PT-10 a PT-18, PT-21, PT-28, PT-38, idempotencia por `requestId`, escenarios HU-04, HU-05, HU-07, HU-08, HU-18, HU-19 a HU-21, bitácora (sección 12 del plan), contrato OpenAPI (`API-01…API-05`) y concurrencia/seguridad (`CON-01…CON-05`). **39 pruebas en verde.**
+
+### Concurrencia y seguridad observables en runtime
+
+- `GET /api/telemetria` (Administrador): eventos procesados/descartados de la cola acotada y rutas más consultadas.
+- `POST /api/concurrencia/demo` (Administrador): prueba explícita de incrementos atómicos concurrentes y del tope de `SemaphoreSlim`; devuelve 500 `CONCURRENCIA_ROTA` si alguna fase perdiera incrementos.
+- Login: tras `App__LoginMaxIntentos` (5) fallos por usuario/IP en `App__LoginVentanaMinutos` (5 min) responde **429 `LIMITE_ALCANZADO`**.
+
 
 ## Estructura
 
@@ -68,10 +92,12 @@ Cobertura: PT-01, PT-02, PT-03, PT-06, PT-07, PT-10 a PT-18, PT-21, PT-28, PT-38
 │   ├── 003_triggers.sql    # inmutabilidad de Movimiento y Bitacora
 │   └── 004_seed.sql        # roles + catálogo ficticio (sin usuarios)
 ├── backend/
-│   ├── src/Ingrata.Api/    # Auth, Catalog, Movements, Dashboard + Shared
+│   ├── src/Ingrata.Api/    # Auth, Catalog, Movements, Dashboard, Observability + Shared
+│   │   │                     (Swagger/OpenAPI, telemetría en cola, control de intentos de login)
 │   └── tests/Ingrata.Tests # integración con SQL Server real (Testcontainers)
 ├── frontend/               # Angular 19 standalone
-└── docs/                   # SUPUESTOS.md y REPORTE_BETA.md
+└── docs/                   # SUPUESTOS.md, REPORTE_BETA.md, openapi.json y
+                            # ARQUITECTURA_API_SEGURIDAD_CONCURRENCIA.md
 ```
 
 ## Reglas clave (garantizadas en la base de datos)
@@ -85,5 +111,5 @@ Cobertura: PT-01, PT-02, PT-03, PT-06, PT-07, PT-10 a PT-18, PT-21, PT-28, PT-38
 
 ## Códigos de error
 
-400 validación · 401 sin token · 403 sin permiso · 404 inexistente · 409 conflicto (`SALDO_INSUFICIENTE`, `YA_ANULADO`, `MODIFICACION_PROHIBIDA`, `CONFLICTO`) · 500 error interno. Cuerpo: `{ "codigo": "...", "mensaje": "..." }`.
+400 validación · 401 sin token · 403 sin permiso · 404 inexistente · 409 conflicto (`SALDO_INSUFICIENTE`, `YA_ANULADO`, `MODIFICACION_PROHIBIDA`, `CONFLICTO`) · 429 límite de intentos de login (`LIMITE_ALCANZADO`) · 500 error interno. Cuerpo: `{ "codigo": "...", "mensaje": "..." }`.
 # proyecto-ingrata

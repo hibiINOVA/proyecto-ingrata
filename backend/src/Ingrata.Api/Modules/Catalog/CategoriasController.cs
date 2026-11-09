@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Ingrata.Api.Modules.Catalog;
 
+/// <summary>Categorias de producto (lectura autenticada; escritura solo Administrador).</summary>
 [ApiController]
 [Route("api/categorias")]
 public class CategoriasController : ControllerBase
@@ -20,16 +21,23 @@ public class CategoriasController : ControllerBase
         _bitacora = bitacora;
     }
 
+    /// <summary>Lista las categorias, opcionalmente filtradas por estado.</summary>
     [HttpGet]
     [Authorize]
+    [ProducesResponseType(typeof(List<CategoriaDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<List<CategoriaDto>>> Listar([FromQuery] bool? activo)
     {
         var lista = await _catalogo.ListarCategoriasAsync(activo);
         return Ok(lista.Select(c => new CategoriaDto { Id = c.Id, Nombre = c.Nombre, Activo = c.Activo }).ToList());
     }
 
+    /// <summary>Crea una categoria con nombre unico.</summary>
+    /// <response code="201">Categoria creada.</response>
+    /// <response code="409">Ya existe una categoria con ese nombre.</response>
     [HttpPost]
     [Authorize(Roles = "Administrador")]
+    [ProducesResponseType(typeof(CategoriaDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<CategoriaDto>> Alta([FromBody] CategoriaRequest solicitud)
     {
         var nombre = solicitud.Nombre.Trim();
@@ -44,8 +52,14 @@ public class CategoriasController : ControllerBase
             new CategoriaDto { Id = categoria.Id, Nombre = categoria.Nombre, Activo = categoria.Activo });
     }
 
+    /// <summary>Renombra una categoria conservando sus movimientos.</summary>
+    /// <response code="404">No existe la categoria.</response>
+    /// <response code="409">El nombre ya pertenece a otra categoria.</response>
     [HttpPut("{id:int}")]
     [Authorize(Roles = "Administrador")]
+    [ProducesResponseType(typeof(CategoriaDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<CategoriaDto>> Editar(int id, [FromBody] CategoriaRequest solicitud)
     {
         var categoria = await _catalogo.PorIdCategoriaAsync(id);
@@ -64,8 +78,12 @@ public class CategoriasController : ControllerBase
         return Ok(new CategoriaDto { Id = id, Nombre = actualizada!.Nombre, Activo = actualizada.Activo });
     }
 
+    /// <summary>Activa o desactiva una categoria (baja logica).</summary>
+    /// <response code="404">No existe la categoria.</response>
     [HttpPatch("{id:int}/estado")]
     [Authorize(Roles = "Administrador")]
+    [ProducesResponseType(typeof(CategoriaDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<CategoriaDto>> CambiarEstado(int id, [FromBody] CambiarEstadoRequest solicitud)
     {
         var categoria = await _catalogo.PorIdCategoriaAsync(id);

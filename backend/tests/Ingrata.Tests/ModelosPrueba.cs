@@ -33,3 +33,16 @@ public record ExistenciaProductoJson(int ProductoId, string Sku, string Nombre,
 public record TotalesJson(int Entradas, int Entregas, int Mermas);
 
 public record ErrorJson(string Codigo, string Mensaje);
+
+public record DemoFaseJson(int? LimiteConcurrencia, long Esperado, long Obtenido, bool SinPerdidas,
+    long ConcurrenciaMaximaObservada, string Estrategia);
+
+public record DemoConcurrenciaJson(int IncrementosPorTarea, int Tareas, DemoFaseJson FaseSinLimite,
+    DemoFaseJson FaseAcotada, long ContadorCompartidoGlobal, long IncrementosGlobales,
+    long EsperadoGlobal, long ObtenidoGlobal, bool SinPerdidasGlobal, string Estrategia);
+
+public record RutaTelemetriaJson(string Metodo, string Ruta, int Estado, long Total,
+    double PromedioMs, long MaximoMs);
+
+public record TelemetriaJson(int ColaCapacidad, long EventosProcesados, long EventosDescartados,
+    List<RutaTelemetriaJson> Rutas);

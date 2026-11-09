@@ -1,0 +1,4609 @@
+{
+  "openapi": "3.0.1",
+  "info": {
+    "title": "API de Inventario Ingrata",
+    "description": "API REST de inventario para bodega y barra: autenticacion JWT, catalogo, movimientos de almacen, dashboard y bitacora.\n\n**Autenticacion:** envie `Authorization: Bearer <token>` obtenido en `POST /api/auth/login`. Las contrasenas se almacenan con PBKDF2-SHA256 (100.000 iteraciones, sal individual) y el login aplica bloqueo temporal tras intentos fallidos (429 LIMITE_ALCANZADO).\n\n**Errores:** todo error responde `{ \"codigo\": \"...\", \"mensaje\": \"...\" }` con 400 validacion, 401 sin sesion, 403 sin permiso, 404 inexistente, 409 conflicto y 429 limite de intentos.",
+    "license": {
+      "name": "Uso academico"
+    },
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/auth/login": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Intercambia identificador y contrasena por un JWT firmado (HMAC-SHA256) valido por `Jwt:ExpireMinutes`. Las contrasenas se comparan contra un hash PBKDF2-SHA256 con sal individual; tras `App:LoginMaxIntentos` fallos en la misma ventana responde 429.",
+        "requestBody": {
+          "description": "Identificador y contrasena en texto plano (HTTPS en produccion).",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Modules.Auth.Dtos.LoginRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Modules.Auth.Dtos.LoginRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Modules.Auth.Dtos.LoginRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sesion iniciada: se devuelve el token.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Auth.Dtos.LoginResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Auth.Dtos.LoginResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Auth.Dtos.LoginResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Datos de entrada invalidos.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credenciales incorrectas o cuenta desactivada.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Se alcanzo el limite de intentos fallidos.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Revoca el `jti` del token actual: a partir de ese momento el token deja de ser utilizable aunque no haya expirado (verificacion en cada peticion).",
+        "responses": {
+          "200": {
+            "description": "Sesion cerrada y token invalidado."
+          },
+          "401": {
+            "description": "Sin token valido.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validacion: los datos enviados no son correctos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/bitacora": {
+      "get": {
+        "tags": [
+          "Bitacora"
+        ],
+        "summary": "Devuelve la bitacora paginada, del evento mas reciente al mas antiguo.",
+        "parameters": [
+          {
+            "name": "pagina",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Shared.Dtos.RespuestaPaginada`1[[Ingrata.Api.Modules.Dashboard.BitacoraDto, Ingrata.Api, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]]"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Shared.Dtos.RespuestaPaginada`1[[Ingrata.Api.Modules.Dashboard.BitacoraDto, Ingrata.Api, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]]"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Shared.Dtos.RespuestaPaginada`1[[Ingrata.Api.Modules.Dashboard.BitacoraDto, Ingrata.Api, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]]"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado: falta o expiro el token JWT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin permiso: el rol del token no alcanza para este recurso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/categorias": {
+      "get": {
+        "tags": [
+          "Categorias"
+        ],
+        "summary": "Lista las categorias, opcionalmente filtradas por estado.",
+        "parameters": [
+          {
+            "name": "activo",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.CategoriaDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.CategoriaDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.CategoriaDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado: falta o expiro el token JWT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Categorias"
+        ],
+        "summary": "Crea una categoria con nombre unico.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.CategoriaRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.CategoriaRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.CategoriaRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Categoria creada.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.CategoriaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.CategoriaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.CategoriaDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ya existe una categoria con ese nombre.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado: falta o expiro el token JWT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin permiso: el rol del token no alcanza para este recurso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validacion: los datos enviados no son correctos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/categorias/{id}": {
+      "put": {
+        "tags": [
+          "Categorias"
+        ],
+        "summary": "Renombra una categoria conservando sus movimientos.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.CategoriaRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.CategoriaRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.CategoriaRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.CategoriaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.CategoriaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.CategoriaDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe la categoria.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "El nombre ya pertenece a otra categoria.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado: falta o expiro el token JWT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin permiso: el rol del token no alcanza para este recurso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validacion: los datos enviados no son correctos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/categorias/{id}/estado": {
+      "patch": {
+        "tags": [
+          "Categorias"
+        ],
+        "summary": "Activa o desactiva una categoria (baja logica).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Shared.Dtos.CambiarEstadoRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Shared.Dtos.CambiarEstadoRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Shared.Dtos.CambiarEstadoRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.CategoriaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.CategoriaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.CategoriaDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe la categoria.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado: falta o expiro el token JWT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin permiso: el rol del token no alcanza para este recurso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validacion: los datos enviados no son correctos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto con el estado actual del recurso (saldo insuficiente, duplicado, registro inmutable).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/concurrencia/demo": {
+      "post": {
+        "tags": [
+          "Concurrencia"
+        ],
+        "summary": "Ejecuta dos fases de trabajo concurrente sobre un contador compartido: <list type=\"number\"><item>sin limite de tareas simultaneas (`Task.WhenAll`);</item><item>acotada con `SemaphoreSlim` para no saturar el thread pool.</item></list> Cada incremento usa `Interlocked`: no hay perdidas aunque corran en paralelo, y el maximo de tareas simultaneas nunca supera el limite declarado. Devuelve 500 si alguna fase pierde incrementos (la invariante fallo).",
+        "requestBody": {
+          "description": "Parametros opcionales de la prueba (valores por defecto configurados).",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Modules.Observability.DemoConcurrenciaRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Modules.Observability.DemoConcurrenciaRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Modules.Observability.DemoConcurrenciaRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Observability.DemoConcurrenciaResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Observability.DemoConcurrenciaResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Observability.DemoConcurrenciaResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error"
+          },
+          "401": {
+            "description": "No autenticado: falta o expiro el token JWT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin permiso: el rol del token no alcanza para este recurso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validacion: los datos enviados no son correctos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/dashboard": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Devuelve existencias por producto y totales de entradas, entregas y mermas, con filtros de fecha opcionales y la hora local ya convertida.",
+        "parameters": [
+          {
+            "name": "Desde",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "Hasta",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Dashboard.DashboardDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Dashboard.DashboardDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Dashboard.DashboardDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado: falta o expiro el token JWT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/marcas": {
+      "get": {
+        "tags": [
+          "Marcas"
+        ],
+        "summary": "Lista las marcas, opcionalmente filtradas por estado.",
+        "parameters": [
+          {
+            "name": "activo",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.MarcaDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.MarcaDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.MarcaDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado: falta o expiro el token JWT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Marcas"
+        ],
+        "summary": "Crea una marca con nombre unico.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.MarcaRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.MarcaRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.MarcaRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Marca creada.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.MarcaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.MarcaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.MarcaDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ya existe una marca con ese nombre.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado: falta o expiro el token JWT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin permiso: el rol del token no alcanza para este recurso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validacion: los datos enviados no son correctos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/marcas/{id}": {
+      "put": {
+        "tags": [
+          "Marcas"
+        ],
+        "summary": "Renombra una marca.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.MarcaRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.MarcaRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.MarcaRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.MarcaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.MarcaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.MarcaDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe la marca.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "El nombre ya pertenece a otra marca.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado: falta o expiro el token JWT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin permiso: el rol del token no alcanza para este recurso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validacion: los datos enviados no son correctos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/marcas/{id}/estado": {
+      "patch": {
+        "tags": [
+          "Marcas"
+        ],
+        "summary": "Activa o desactiva una marca (baja logica).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Shared.Dtos.CambiarEstadoRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Shared.Dtos.CambiarEstadoRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Shared.Dtos.CambiarEstadoRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.MarcaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.MarcaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.MarcaDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe la marca.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado: falta o expiro el token JWT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin permiso: el rol del token no alcanza para este recurso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validacion: los datos enviados no son correctos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto con el estado actual del recurso (saldo insuficiente, duplicado, registro inmutable).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/movimientos/entradas": {
+      "post": {
+        "tags": [
+          "Movimientos"
+        ],
+        "summary": "Registra una entrada de mercancia (aumenta existencia).",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Modules.Movements.Dtos.SolicitudMovimiento"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Modules.Movements.Dtos.SolicitudMovimiento"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Modules.Movements.Dtos.SolicitudMovimiento"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Movimiento registrado con folio y existencia resultante.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Movements.Dtos.ResultadoMovimiento"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Movements.Dtos.ResultadoMovimiento"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Movements.Dtos.ResultadoMovimiento"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto de idempotencia o de datos.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado: falta o expiro el token JWT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validacion: los datos enviados no son correctos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/movimientos/entregas": {
+      "post": {
+        "tags": [
+          "Movimientos"
+        ],
+        "summary": "Registra una entrega a barra o destino (disminuye existencia; nunca bajo cero).",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Modules.Movements.Dtos.SolicitudMovimiento"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Modules.Movements.Dtos.SolicitudMovimiento"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Modules.Movements.Dtos.SolicitudMovimiento"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Movements.Dtos.ResultadoMovimiento"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Movements.Dtos.ResultadoMovimiento"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Movements.Dtos.ResultadoMovimiento"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SALDO_INSUFICIENTE si no hay existencia suficiente.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado: falta o expiro el token JWT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validacion: los datos enviados no son correctos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/movimientos/mermas": {
+      "post": {
+        "tags": [
+          "Movimientos"
+        ],
+        "summary": "Registra una merma (disminuye existencia; requiere motivo).",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Modules.Movements.Dtos.SolicitudMovimiento"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Modules.Movements.Dtos.SolicitudMovimiento"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Modules.Movements.Dtos.SolicitudMovimiento"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Movements.Dtos.ResultadoMovimiento"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Movements.Dtos.ResultadoMovimiento"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Movements.Dtos.ResultadoMovimiento"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SALDO_INSUFICIENTE o falta de motivo.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado: falta o expiro el token JWT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validacion: los datos enviados no son correctos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/movimientos/{id}/anulacion": {
+      "post": {
+        "tags": [
+          "Movimientos"
+        ],
+        "summary": "Anula un movimiento mediante una operacion inversa (solo Administrador). Solo puede anularse una vez: la segunda solicitud responde 409 YA_ANULADO.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Modules.Movements.Dtos.AnulacionRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Modules.Movements.Dtos.AnulacionRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Modules.Movements.Dtos.AnulacionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Movimiento anulado.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Movements.Dtos.ResultadoMovimiento"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Movements.Dtos.ResultadoMovimiento"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Movements.Dtos.ResultadoMovimiento"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe el movimiento.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ya anulado o imposible revertir (movimiento consumido).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado: falta o expiro el token JWT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin permiso: el rol del token no alcanza para este recurso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validacion: los datos enviados no son correctos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/movimientos": {
+      "get": {
+        "tags": [
+          "Movimientos"
+        ],
+        "summary": "Historial paginado de movimientos. Un usuario ve los suyos; un Administrador ve todos (403 en caso contrario).",
+        "parameters": [
+          {
+            "name": "Desde",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "Hasta",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "ProductoId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "Tipo",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "UsuarioId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "Pagina",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Shared.Dtos.RespuestaPaginada`1[[Ingrata.Api.Modules.Movements.Dtos.MovimientoDto, Ingrata.Api, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]]"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Shared.Dtos.RespuestaPaginada`1[[Ingrata.Api.Modules.Movements.Dtos.MovimientoDto, Ingrata.Api, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]]"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Shared.Dtos.RespuestaPaginada`1[[Ingrata.Api.Modules.Movements.Dtos.MovimientoDto, Ingrata.Api, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]]"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado: falta o expiro el token JWT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/productos": {
+      "get": {
+        "tags": [
+          "Productos"
+        ],
+        "summary": "Busca productos por texto libre (SKU o nombre), marca, categoria y estado. Incluye la existencia actual calculada del producto.",
+        "parameters": [
+          {
+            "name": "Texto",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "MarcaId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "CategoriaId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "Activo",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.ProductoDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.ProductoDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.ProductoDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado: falta o expiro el token JWT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Productos"
+        ],
+        "summary": "Da de alta un producto con SKU unico. Marca y categoria deben existir y estar activas.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.ProductoRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.ProductoRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.ProductoRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Producto creado.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.ProductoDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.ProductoDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.ProductoDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ya existe un producto con ese SKU.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado: falta o expiro el token JWT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin permiso: el rol del token no alcanza para este recurso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validacion: los datos enviados no son correctos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/productos/{id}": {
+      "get": {
+        "tags": [
+          "Productos"
+        ],
+        "summary": "Devuelve un producto por id, con su existencia actual.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.ProductoDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.ProductoDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.ProductoDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe el producto.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado: falta o expiro el token JWT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Productos"
+        ],
+        "summary": "Edita datos del producto. La unidad no puede cambiarse si el producto ya tiene movimientos historicos (409 MODIFICACION_PROHIBIDA).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.ProductoRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.ProductoRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.ProductoRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.ProductoDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.ProductoDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.ProductoDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe el producto.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SKU duplicado o producto con movimientos que impiden cambiar la unidad.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado: falta o expiro el token JWT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin permiso: el rol del token no alcanza para este recurso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validacion: los datos enviados no son correctos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/productos/{id}/estado": {
+      "patch": {
+        "tags": [
+          "Productos"
+        ],
+        "summary": "Activa o desactiva un producto (baja logica; los inactivos no aceptan movimientos).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Shared.Dtos.CambiarEstadoRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Shared.Dtos.CambiarEstadoRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Shared.Dtos.CambiarEstadoRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.ProductoDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.ProductoDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Catalog.Dtos.ProductoDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe el producto.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado: falta o expiro el token JWT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin permiso: el rol del token no alcanza para este recurso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validacion: los datos enviados no son correctos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto con el estado actual del recurso (saldo insuficiente, duplicado, registro inmutable).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/health": {
+      "get": {
+        "tags": [
+          "Salud"
+        ],
+        "summary": "Devuelve `{ estado: \"ok\", fechaUtc }` si el proceso responde. No requiere sesion.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Salud.SaludDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Salud.SaludDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Salud.SaludDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/telemetria": {
+      "get": {
+        "tags": [
+          "Telemetria"
+        ],
+        "summary": "Devuelve los contadores de telemetria: capacidad de la cola, eventos procesados, eventos descartados (cola llena) y las rutas mas consultadas con su duracion promedio.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Shared.Concurrencia.ResumenTelemetria"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Shared.Concurrencia.ResumenTelemetria"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Shared.Concurrencia.ResumenTelemetria"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado: falta o expiro el token JWT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/usuarios": {
+      "get": {
+        "tags": [
+          "Usuarios"
+        ],
+        "summary": "Lista todos los usuarios con su rol y estado.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Ingrata.Api.Modules.Auth.Dtos.UsuarioDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Ingrata.Api.Modules.Auth.Dtos.UsuarioDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Ingrata.Api.Modules.Auth.Dtos.UsuarioDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado: falta o expiro el token JWT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin permiso: el rol del token no alcanza para este recurso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Usuarios"
+        ],
+        "summary": "Crea un usuario. La contrasena se almacena como hash PBKDF2-SHA256 con sal individual (nunca en claro).",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Modules.Auth.Dtos.CrearUsuarioRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Modules.Auth.Dtos.CrearUsuarioRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Modules.Auth.Dtos.CrearUsuarioRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Usuario creado.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Auth.Dtos.UsuarioDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Auth.Dtos.UsuarioDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Auth.Dtos.UsuarioDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ya existe un usuario con ese identificador.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado: falta o expiro el token JWT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin permiso: el rol del token no alcanza para este recurso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validacion: los datos enviados no son correctos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/usuarios/{id}": {
+      "get": {
+        "tags": [
+          "Usuarios"
+        ],
+        "summary": "Devuelve un usuario por su identificador interno.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Auth.Dtos.UsuarioDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Auth.Dtos.UsuarioDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Auth.Dtos.UsuarioDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe ningun usuario con ese id.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado: falta o expiro el token JWT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin permiso: el rol del token no alcanza para este recurso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Usuarios"
+        ],
+        "summary": "Actualiza nombre, rol y (opcionalmente) la contrasena del usuario.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Modules.Auth.Dtos.EditarUsuarioRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Modules.Auth.Dtos.EditarUsuarioRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Modules.Auth.Dtos.EditarUsuarioRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Auth.Dtos.UsuarioDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Auth.Dtos.UsuarioDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Auth.Dtos.UsuarioDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe el usuario.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado: falta o expiro el token JWT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin permiso: el rol del token no alcanza para este recurso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validacion: los datos enviados no son correctos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto con el estado actual del recurso (saldo insuficiente, duplicado, registro inmutable).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/usuarios/{id}/estado": {
+      "patch": {
+        "tags": [
+          "Usuarios"
+        ],
+        "summary": "Activa o desactiva una cuenta. Protege la cuenta propia y al ultimo administrador.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Shared.Dtos.CambiarEstadoRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Shared.Dtos.CambiarEstadoRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ingrata.Api.Shared.Dtos.CambiarEstadoRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Auth.Dtos.UsuarioDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Auth.Dtos.UsuarioDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingrata.Api.Modules.Auth.Dtos.UsuarioDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe el usuario.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Intento de desactivar la cuenta propia o al ultimo administrador.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado: falta o expiro el token JWT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin permiso: el rol del token no alcanza para este recurso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validacion: los datos enviados no son correctos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string",
+                      "example": "CONFLICTO"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Ingrata.Api.Modules.Auth.Dtos.CrearUsuarioRequest": {
+        "required": [
+          "identificador",
+          "nombreCompleto",
+          "password",
+          "rolId"
+        ],
+        "type": "object",
+        "properties": {
+          "identificador": {
+            "maxLength": 50,
+            "minLength": 1,
+            "type": "string"
+          },
+          "nombreCompleto": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "password": {
+            "minLength": 8,
+            "type": "string"
+          },
+          "rolId": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Ingrata.Api.Modules.Auth.Dtos.EditarUsuarioRequest": {
+        "required": [
+          "nombreCompleto",
+          "rolId"
+        ],
+        "type": "object",
+        "properties": {
+          "nombreCompleto": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "password": {
+            "minLength": 8,
+            "type": "string",
+            "nullable": true
+          },
+          "rolId": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Ingrata.Api.Modules.Auth.Dtos.LoginRequest": {
+        "required": [
+          "identificador",
+          "password"
+        ],
+        "type": "object",
+        "properties": {
+          "identificador": {
+            "maxLength": 50,
+            "minLength": 1,
+            "type": "string"
+          },
+          "password": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Ingrata.Api.Modules.Auth.Dtos.LoginResponse": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "nullable": true
+          },
+          "expiraUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "usuario": {
+            "$ref": "#/components/schemas/Ingrata.Api.Modules.Auth.Dtos.UsuarioSesionDto"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Ingrata.Api.Modules.Auth.Dtos.UsuarioDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "identificador": {
+            "type": "string",
+            "nullable": true
+          },
+          "nombreCompleto": {
+            "type": "string",
+            "nullable": true
+          },
+          "rolId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rol": {
+            "type": "string",
+            "nullable": true
+          },
+          "activo": {
+            "type": "boolean"
+          },
+          "creadoUtc": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Ingrata.Api.Modules.Auth.Dtos.UsuarioSesionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "identificador": {
+            "type": "string",
+            "nullable": true
+          },
+          "nombreCompleto": {
+            "type": "string",
+            "nullable": true
+          },
+          "rolId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rol": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "Ingrata.Api.Modules.Catalog.Dtos.CategoriaDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "nombre": {
+            "type": "string",
+            "nullable": true
+          },
+          "activo": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Ingrata.Api.Modules.Catalog.Dtos.CategoriaRequest": {
+        "required": [
+          "nombre"
+        ],
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Ingrata.Api.Modules.Catalog.Dtos.MarcaDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "nombre": {
+            "type": "string",
+            "nullable": true
+          },
+          "activo": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Ingrata.Api.Modules.Catalog.Dtos.MarcaRequest": {
+        "required": [
+          "nombre"
+        ],
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Ingrata.Api.Modules.Catalog.Dtos.ProductoDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sku": {
+            "type": "string",
+            "nullable": true
+          },
+          "nombre": {
+            "type": "string",
+            "nullable": true
+          },
+          "marcaId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "marca": {
+            "type": "string",
+            "nullable": true
+          },
+          "categoriaId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "categoria": {
+            "type": "string",
+            "nullable": true
+          },
+          "unidad": {
+            "type": "string",
+            "nullable": true
+          },
+          "activo": {
+            "type": "boolean"
+          },
+          "existencia": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Ingrata.Api.Modules.Catalog.Dtos.ProductoRequest": {
+        "required": [
+          "categoriaId",
+          "marcaId",
+          "nombre",
+          "sku",
+          "unidad"
+        ],
+        "type": "object",
+        "properties": {
+          "sku": {
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          },
+          "nombre": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "marcaId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "categoriaId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unidad": {
+            "maxLength": 20,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Ingrata.Api.Modules.Dashboard.BitacoraDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "fechaUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "usuarioId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "usuario": {
+            "type": "string",
+            "nullable": true
+          },
+          "evento": {
+            "type": "string",
+            "nullable": true
+          },
+          "detalle": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Fila de la bitacora de auditoria."
+      },
+      "Ingrata.Api.Modules.Dashboard.DashboardDto": {
+        "type": "object",
+        "properties": {
+          "desde": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "hasta": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "totalExistencias": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "existencias": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Ingrata.Api.Modules.Dashboard.ExistenciaProductoDto"
+            },
+            "nullable": true
+          },
+          "totales": {
+            "$ref": "#/components/schemas/Ingrata.Api.Modules.Dashboard.TotalesPeriodoDto"
+          },
+          "ahoraUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ahoraLocal": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "zonaHoraria": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "Ingrata.Api.Modules.Dashboard.ExistenciaProductoDto": {
+        "type": "object",
+        "properties": {
+          "productoId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sku": {
+            "type": "string",
+            "nullable": true
+          },
+          "nombre": {
+            "type": "string",
+            "nullable": true
+          },
+          "unidad": {
+            "type": "string",
+            "nullable": true
+          },
+          "existencia": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "activo": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Ingrata.Api.Modules.Dashboard.TotalesPeriodoDto": {
+        "type": "object",
+        "properties": {
+          "entradas": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "entregas": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "mermas": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Ingrata.Api.Modules.Movements.Dtos.AnulacionRequest": {
+        "required": [
+          "motivo"
+        ],
+        "type": "object",
+        "properties": {
+          "motivo": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Ingrata.Api.Modules.Movements.Dtos.MovimientoDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "folio": {
+            "type": "string",
+            "nullable": true
+          },
+          "tipo": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tipoNombre": {
+            "type": "string",
+            "nullable": true
+          },
+          "productoId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sku": {
+            "type": "string",
+            "nullable": true
+          },
+          "productoNombre": {
+            "type": "string",
+            "nullable": true
+          },
+          "unidad": {
+            "type": "string",
+            "nullable": true
+          },
+          "cantidad": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "usuarioId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "usuarioNombre": {
+            "type": "string",
+            "nullable": true
+          },
+          "fechaUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "proveedor": {
+            "type": "string",
+            "nullable": true
+          },
+          "referencia": {
+            "type": "string",
+            "nullable": true
+          },
+          "destino": {
+            "type": "string",
+            "nullable": true
+          },
+          "motivo": {
+            "type": "string",
+            "nullable": true
+          },
+          "movimientoOriginalId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "folioOriginal": {
+            "type": "string",
+            "nullable": true
+          },
+          "anulado": {
+            "type": "boolean"
+          },
+          "esReversion": {
+            "type": "boolean",
+            "readOnly": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "Ingrata.Api.Modules.Movements.Dtos.ResultadoMovimiento": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "folio": {
+            "type": "string",
+            "nullable": true
+          },
+          "tipo": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tipoNombre": {
+            "type": "string",
+            "nullable": true
+          },
+          "efecto": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "existenciaResultante": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "mensaje": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "Ingrata.Api.Modules.Movements.Dtos.SolicitudMovimiento": {
+        "required": [
+          "cantidad",
+          "productoId"
+        ],
+        "type": "object",
+        "properties": {
+          "productoId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "cantidad": {
+            "maximum": 2147483647,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "proveedor": {
+            "maxLength": 120,
+            "type": "string",
+            "nullable": true
+          },
+          "referencia": {
+            "maxLength": 120,
+            "type": "string",
+            "nullable": true
+          },
+          "destino": {
+            "maxLength": 120,
+            "type": "string",
+            "nullable": true
+          },
+          "motivo": {
+            "maxLength": 300,
+            "type": "string",
+            "nullable": true
+          },
+          "requestId": {
+            "type": "string",
+            "description": "Identificador de idempotencia: un reintento con el mismo valor no duplica el movimiento.",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "Ingrata.Api.Modules.Observability.DemoConcurrenciaRequest": {
+        "type": "object",
+        "properties": {
+          "incrementos": {
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer",
+            "description": "Incrementos atomicos por tarea (1 a 1000).",
+            "format": "int32",
+            "nullable": true
+          },
+          "tareas": {
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer",
+            "description": "Tareas concurrentes por fase (1 a 50).",
+            "format": "int32",
+            "nullable": true
+          },
+          "limiteConcurrencia": {
+            "maximum": 16,
+            "minimum": 1,
+            "type": "integer",
+            "description": "Maximo de tareas simultaneas en la fase acotada (1 a 16).",
+            "format": "int32",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Parametros opcionales de la demo de concurrencia."
+      },
+      "Ingrata.Api.Modules.Observability.DemoConcurrenciaResponse": {
+        "type": "object",
+        "properties": {
+          "incrementosPorTarea": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tareas": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "faseSinLimite": {
+            "$ref": "#/components/schemas/Ingrata.Api.Modules.Observability.ResultadoFase"
+          },
+          "faseAcotada": {
+            "$ref": "#/components/schemas/Ingrata.Api.Modules.Observability.ResultadoFase"
+          },
+          "contadorCompartidoGlobal": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "incrementosGlobales": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "esperadoGlobal": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "obtenidoGlobal": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sinPerdidasGlobal": {
+            "type": "boolean"
+          },
+          "estrategia": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Resultado completo de la demo de concurrencia."
+      },
+      "Ingrata.Api.Modules.Observability.ResultadoFase": {
+        "type": "object",
+        "properties": {
+          "limiteConcurrencia": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "esperado": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "obtenido": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sinPerdidas": {
+            "type": "boolean"
+          },
+          "concurrenciaMaximaObservada": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "estrategia": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Resultado de una de las dos fases de la demo."
+      },
+      "Ingrata.Api.Modules.Salud.SaludDto": {
+        "type": "object",
+        "properties": {
+          "estado": {
+            "type": "string",
+            "nullable": true
+          },
+          "fechaUtc": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Respuesta del healthcheck."
+      },
+      "Ingrata.Api.Shared.Concurrencia.ResumenTelemetria": {
+        "type": "object",
+        "properties": {
+          "colaCapacidad": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "eventosProcesados": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "eventosDescartados": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rutas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Ingrata.Api.Shared.Concurrencia.RutaTelemetria"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Resumen de la telemetria en memoria."
+      },
+      "Ingrata.Api.Shared.Concurrencia.RutaTelemetria": {
+        "type": "object",
+        "properties": {
+          "metodo": {
+            "type": "string",
+            "nullable": true
+          },
+          "ruta": {
+            "type": "string",
+            "nullable": true
+          },
+          "estado": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "promedioMs": {
+            "type": "number",
+            "format": "double"
+          },
+          "maximoMs": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Contador agregado de una combinacion metodo + ruta + estado."
+      },
+      "Ingrata.Api.Shared.Dtos.CambiarEstadoRequest": {
+        "required": [
+          "activo"
+        ],
+        "type": "object",
+        "properties": {
+          "activo": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Ingrata.Api.Shared.Dtos.RespuestaPaginada`1[[Ingrata.Api.Modules.Dashboard.BitacoraDto, Ingrata.Api, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]]": {
+        "type": "object",
+        "properties": {
+          "pagina": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tamano": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "elementos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Ingrata.Api.Modules.Dashboard.BitacoraDto"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "Ingrata.Api.Shared.Dtos.RespuestaPaginada`1[[Ingrata.Api.Modules.Movements.Dtos.MovimientoDto, Ingrata.Api, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]]": {
+        "type": "object",
+        "properties": {
+          "pagina": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tamano": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "elementos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Ingrata.Api.Modules.Movements.Dtos.MovimientoDto"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "Microsoft.AspNetCore.Mvc.ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "detail": {
+            "type": "string",
+            "nullable": true
+          },
+          "instance": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": { }
+      }
+    },
+    "securitySchemes": {
+      "Bearer": {
+        "type": "http",
+        "description": "Token JWT devuelto por POST /api/auth/login. Prefijo: Bearer ",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  }
+}
