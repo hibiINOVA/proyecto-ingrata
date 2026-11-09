@@ -5,7 +5,7 @@ Documentación técnica de los tres ejes evaluados: **contrato de API (OpenAPI/S
 
 | Eje | Implementación | Evidencia verificable |
 | --- | --- | --- |
-| Contrato de API | Swashbuckle/OpenAPI 3.0 + Swagger UI | `/docs`, `/openapi/v1.json`, `docs/openapi.json`, pruebas `API-01…API-05` |
+| Contrato de API | Swashbuckle/OpenAPI 3.0 + Swagger UI + colección Postman | `/docs`, `/openapi/v1.json`, `docs/openapi.json`, `docs/postman/` (30 peticiones, Newman 7/7), pruebas `API-01…API-05` |
 | Auth / seguridad | JWT (HMAC-SHA256) + PBKDF2-SHA256 + RBAC + bloqueo 429 | pruebas `PT-01…PT-03`, `CON-04`, `CON-05` |
 | Memoria / concurrencia | Canal acotado + consumidor único, `Interlocked`, `SemaphoreSlim`, limpieza de estado | pruebas `CON-01…CON-03` y endpoint `/api/concurrencia/demo` |
 
@@ -53,11 +53,44 @@ base de datos** (usa valores de conexión ficticios si faltan variables de entor
 | Concurrencia | `GET /api/telemetria` (admin), `POST /api/concurrencia/demo` (admin) |
 | Salud | `GET /health` |
 
-### 1.4 Extensiones válidas disponibles
+### 1.4 Colección Postman (extensión)
 
-- **Colección Postman:** el contrato OpenAPI se importa directamente en Postman
-  (*Import → File → `docs/openapi.json`*) o se sincroniza vía Workspace/Newman.
-- **Redoc / Prism:** sirva `docs/openapi.json` con Redoc para documentación de solo lectura.
+Generada desde el propio contrato (`docs/openapi.json`) y versionada en el repositorio:
+
+| Archivo | Contenido |
+| --- | --- |
+| [`docs/postman/InventarioIngrata.postman_collection.json`](postman/InventarioIngrata.postman_collection.json) | 30 peticiones en 8 carpetas numeradas (`01 Autenticacion` … `99 Cierre de sesion`), una por operación del contrato |
+| [`docs/postman/InventarioIngrata.postman_environment.json`](postman/InventarioIngrata.postman_environment.json) | `base_url`, `admin_identificador` y `admin_password` (secreto, vacío por defecto) |
+
+Detalle de la colección:
+
+- **Variables de colección:** `base_url`, `jwt_token` y los identificadores de ruta
+  (`producto_id`, `categoria_id`, `marca_id`, `usuario_id`, `movimiento_id`).
+- **Sesión:** la prueba de `POST /api/auth/login` guarda el JWT en `{{jwt_token}}`; el resto de
+  las peticiones protegidas envían `Authorization: Bearer {{jwt_token}}`. `logout` revoca el
+  token, por eso vive en la carpeta `99 Cierre de sesion` (siempre al final).
+- **Pruebas:** cada petición tiene un `pm.test` con el código 2xx documentado en el contrato.
+- **Cuerpos:** los obligatorios traen `""` como marcador (se completan antes de enviar) y los
+  opcionales `null`, de modo que ningún ejemplo rompe el enlace de tipos (`Guid?`, `DateTime?`).
+- **Orden de carpetas:** `01 Autenticacion → 02 Usuarios → 03 Catalogo → 04 Movimientos →
+  05 Consultas → 06 Salud → 07 Concurrencia → 99 Cierre de sesion`.
+
+Regeneración determinista desde el contrato (`python3 docs/postman/generar_coleccion.py`,
+mismo `openapi.json` → misma colección, sin dependencias más allá de la biblioteca estándar).
+
+Verificación automatizada (Newman, 7 peticiones / 7 aserciones en verde contra el stack local):
+
+```bash
+npx newman run docs/postman/InventarioIngrata.postman_collection.json \
+  --environment docs/postman/InventarioIngrata.postman_environment.json \
+  --env-var admin_password="$BOOTSTRAP_ADMIN_PASSWORD" \
+  --folder "01 Autenticacion" --folder "05 Consultas" --folder "06 Salud" \
+  --folder "07 Concurrencia" --folder "99 Cierre de sesion (revoca el token)"
+```
+
+También puede importarse el contrato OpenAPI tal cual (*Import → File → `docs/openapi.json`*)
+o servirse con Redoc / Prism para documentación de solo lectura.
+
 - Códigos de error documentados en `README.md` y en la descripción del contrato.
 
 ---

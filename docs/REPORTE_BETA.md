@@ -93,6 +93,9 @@ Se amplió la beta con los tres ejes de «API y documentación / seguridad / con
   versionada en `docs/openapi.json` (regenerable con `dotnet run --project src/Ingrata.Api --
   --dump-openapi ../../docs/openapi.json`). 24 rutas / 30 operaciones documentadas con esquema
   `Bearer` y respuestas de error.
+- **Colección Postman:** `docs/postman/InventarioIngrata.postman_collection.json` (+ entorno)
+  con las 30 operaciones, pruebas de estado y guardado automático del JWT; verificada con
+  Newman (7 peticiones / 7 aserciones en verde).
 - **Seguridad:** bloqueo por fuerza bruta en login (`429 LIMITE_ALCANZADO`, 5 fallos / 5 min por
   usuario+IP) y cabeceras de seguridad HTTP (`nosniff`, `X-Frame-Options`, `Referrer-Policy`, …).
 - **Concurrencia y memoria:** cola **acotada** de telemetría con consumidor único

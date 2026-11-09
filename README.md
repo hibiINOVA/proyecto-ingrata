@@ -46,8 +46,24 @@ dotnet run --project src/Ingrata.Api -- --dump-openapi ../../docs/openapi.json
 ```
 
 El contrato se deriva del código (comentarios XML + atributos) e incluye el esquema `Bearer`,
-los `tags` por recurso y las respuestas de error `400/401/403/404/409/429`. También puede
-importarse a Postman tal cual o servirse con Redoc. Detalle completo en
+los `tags` por recurso y las respuestas de error `400/401/403/404/409/429`.
+
+- **Colección Postman lista para importar:** [`docs/postman/InventarioIngrata.postman_collection.json`](docs/postman/InventarioIngrata.postman_collection.json)
+  (30 peticiones en 8 carpetas, con pruebas de estado y guardado automático del JWT) +
+  entorno [`docs/postman/InventarioIngrata.postman_environment.json`](docs/postman/InventarioIngrata.postman_environment.json).
+  Regenerable con `python3 docs/postman/generar_coleccion.py`. También puede importarse el
+  contrato OpenAPI tal cual o servirse con Redoc.
+
+```bash
+# verificación automatizada de la colección (login, consultas, salud, demo y cierre de sesión)
+npx newman run docs/postman/InventarioIngrata.postman_collection.json \
+  --environment docs/postman/InventarioIngrata.postman_environment.json \
+  --env-var admin_password="$BOOTSTRAP_ADMIN_PASSWORD" \
+  --folder "01 Autenticacion" --folder "05 Consultas" --folder "06 Salud" \
+  --folder "07 Concurrencia" --folder "99 Cierre de sesion (revoca el token)"
+```
+
+Detalle completo en
 [`docs/ARQUITECTURA_API_SEGURIDAD_CONCURRENCIA.md`](docs/ARQUITECTURA_API_SEGURIDAD_CONCURRENCIA.md).
 
 
@@ -96,8 +112,9 @@ Cobertura: PT-01, PT-02, PT-03, PT-06, PT-07, PT-10 a PT-18, PT-21, PT-28, PT-38
 │   │   │                     (Swagger/OpenAPI, telemetría en cola, control de intentos de login)
 │   └── tests/Ingrata.Tests # integración con SQL Server real (Testcontainers)
 ├── frontend/               # Angular 19 standalone
-└── docs/                   # SUPUESTOS.md, REPORTE_BETA.md, openapi.json y
-                            # ARQUITECTURA_API_SEGURIDAD_CONCURRENCIA.md
+└── docs/                   # SUPUESTOS.md, REPORTE_BETA.md, openapi.json,
+                            # ARQUITECTURA_API_SEGURIDAD_CONCURRENCIA.md y
+                            # postman/ (colección + entorno para Newman/Postman)
 ```
 
 ## Reglas clave (garantizadas en la base de datos)
