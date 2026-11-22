@@ -7,7 +7,7 @@ Derivados de la sección 15 del plan (valores por defecto aplicados) y de vacío
 | Decisión | Valor aplicado |
 | --- | --- |
 | Unidades fraccionarias | No. Cantidades siempre enteras (`CHECK Cantidad > 0`). |
-| Inventario por barra | No. La barra es solo texto libre en `Destino` del movimiento. |
+| Inventario por barra | No. La barra es solo texto libre en `Destino`; una Entrega a barra reduce el saldo global. Antes de registrar ventas o consumos debe decidirse si se mantiene este modelo o se separan existencias de bodega y barra mediante traslados internos. |
 | Quién autoriza mermas | Ambos roles por defecto, configurable con `App__PermitirMermaAlmacenista` (beta: `true`). |
 | Expiración de sesión | 30 min (`Jwt__ExpireMinutes`), sin control de inactividad por activity. |
 | Inventario inicial | Se carga como movimiento de tipo Entrada con referencia «saldo inicial». |
@@ -24,7 +24,7 @@ Derivados de la sección 15 del plan (valores por defecto aplicados) y de vacío
 6. **Filtro `hasta`:** con hora 00:00 se interpreta como fin del día (incluye todo el día).
 7. **Sin paginación** en usuarios, marcas, categorías y productos (listas completas); historial de movimientos y bitácora sí paginan (20 por página).
 8. **Bitácora:** solo consumible por API (`GET /api/bitacora`); la beta no incluye pantalla de auditoría en Angular.
-9. **Roles:** únicamente `Administrador` (Id 1) y `Almacenista` (Id 2); se insertan con `INSERT` idempotente.
+9. **Roles:** `Administrador` (Id 1), `Almacenista` (Id 2), `Barra` (Id 3) y `Socio` (Id 4); se insertan con `INSERT` idempotente. Barra y Socio tienen acceso de lectura, pero no pueden registrar movimientos ni modificar catálogo o usuarios.
 10. **Alta de productos:** existencia inicial 0; solo se mueven con movimientos registrados.
 11. **Edición de producto:** nombre, marca y categoría son editables; SKU y unidad no se pueden cambiar si existe historial de movimientos (`MODIFICACION_PROHIBIDA`).
 12. **Idempotencia:** un reintento con el mismo `requestId` devuelve el movimiento original (no duplica).
@@ -43,6 +43,7 @@ Derivados de la sección 15 del plan (valores por defecto aplicados) y de vacío
 
 ## Pendientes explícitamente fuera de la beta
 
-- POS/comandas, facturación, contabilidad, múltiples almacenes, unidades fraccionarias, conteos físicos, código de barras, offline.
+- POS/comandas, facturación, contabilidad, múltiples almacenes, unidades fraccionarias, conteos físicos y modo offline.
+- Registro de ventas o consumos por código de barras y definición de saldos separados entre bodega y barra.
 - Pruebas de carga (RNF-01 a RNF-03), disponibilidad 99 % (RNF-09), respaldos automáticos (RNF-10).
 - Certificados/dominio en producción y definición de hosting.

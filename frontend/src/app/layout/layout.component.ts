@@ -32,7 +32,9 @@ import { AuthService } from '../core/auth.service';
       <nav class="nav">
         <a routerLink="/dashboard" routerLinkActive="activo">Dashboard</a>
         <a routerLink="/productos" routerLinkActive="activo">Productos</a>
-        <a routerLink="/movimientos/nuevo" routerLinkActive="activo">Nuevo movimiento</a>
+        @if (auth.puedeRegistrarMovimientos) {
+          <a routerLink="/movimientos/nuevo" routerLinkActive="activo">Nuevo movimiento</a>
+        }
         <a routerLink="/historial" routerLinkActive="activo">Historial</a>
         @if (auth.esAdministrador) {
           <a routerLink="/marcas" routerLinkActive="activo">Marcas</a>

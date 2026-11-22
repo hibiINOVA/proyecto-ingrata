@@ -16,14 +16,17 @@ public class MovimientosController : ControllerBase
     public MovimientosController(IMovimientoService servicio) => _servicio = servicio;
 
     [HttpPost("entradas")]
+    [Authorize(Roles = "Administrador, Almacenista")]
     public Task<ActionResult<ResultadoMovimiento>> RegistrarEntrada([FromBody] SolicitudMovimiento solicitud)
         => Registrar(1, solicitud);
 
     [HttpPost("entregas")]
+    [Authorize(Roles = "Administrador, Almacenista")]
     public Task<ActionResult<ResultadoMovimiento>> RegistrarEntrega([FromBody] SolicitudMovimiento solicitud)
         => Registrar(2, solicitud);
 
     [HttpPost("mermas")]
+    [Authorize(Roles = "Administrador, Almacenista")]
     public Task<ActionResult<ResultadoMovimiento>> RegistrarMerma([FromBody] SolicitudMovimiento solicitud)
         => Registrar(3, solicitud);
 

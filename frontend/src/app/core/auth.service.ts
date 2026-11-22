@@ -30,6 +30,30 @@ export class AuthService {
     return this.estado.value.usuario?.rol === 'Administrador';
   }
 
+  get esAlmacenista(): boolean {
+    return this.estado.value.usuario?.rol === 'Almacenista';
+  }
+
+  get esBarra(): boolean {
+    return this.estado.value.usuario?.rol === 'Barra';
+  }
+
+  get esSocio(): boolean {
+    return this.estado.value.usuario?.rol === 'Socio';
+  }
+
+  get puedeRegistrarMovimientos(): boolean {
+    return this.esAdministrador || this.esAlmacenista;
+  }
+
+  get puedeGestionarCatalogo(): boolean {
+    return this.esAdministrador;
+  }
+
+  get puedeGestionarUsuarios(): boolean {
+    return this.esAdministrador;
+  }
+
   get autenticado(): boolean {
     return !!this.estado.value.token;
   }

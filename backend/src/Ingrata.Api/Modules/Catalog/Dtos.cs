@@ -36,6 +36,9 @@ public class ProductoRequest
     [MaxLength(40, ErrorMessage = "El SKU no puede exceder 40 caracteres.")]
     public string Sku { get; set; } = "";
 
+    [MaxLength(50, ErrorMessage = "El codigo de barras no puede exceder 50 caracteres.")]
+    public string? CodigoBarras { get; set; }
+
     [Required(ErrorMessage = "El nombre del producto es obligatorio.")]
     [MaxLength(120, ErrorMessage = "El nombre no puede exceder 120 caracteres.")]
     public string Nombre { get; set; } = "";
@@ -55,6 +58,7 @@ public class ProductoDto
 {
     public int Id { get; set; }
     public string Sku { get; set; } = "";
+    public string? CodigoBarras { get; set; }
     public string Nombre { get; set; } = "";
     public int MarcaId { get; set; }
     public string Marca { get; set; } = "";

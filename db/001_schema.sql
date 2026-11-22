@@ -53,6 +53,15 @@ CREATE TABLE dbo.Producto (
 );
 GO
 
+IF COLUMNPROPERTY(OBJECT_ID('dbo.Producto'), 'CodigoBarras', 'ColumnId') IS NULL
+    ALTER TABLE dbo.Producto ADD CodigoBarras NVARCHAR(50) NULL;
+GO
+
+SET QUOTED_IDENTIFIER ON;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_Producto_CodigoBarras' AND object_id = OBJECT_ID('dbo.Producto'))
+    CREATE UNIQUE INDEX UX_Producto_CodigoBarras ON dbo.Producto(CodigoBarras) WHERE CodigoBarras IS NOT NULL;
+GO
+
 IF OBJECT_ID('dbo.SaldoProducto', 'U') IS NULL
 CREATE TABLE dbo.SaldoProducto (
   ProductoId INT PRIMARY KEY REFERENCES dbo.Producto(Id),

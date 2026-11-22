@@ -68,6 +68,15 @@ import { Categoria, ErrorApi, Marca, Producto } from '../../core/models';
             }
           </label>
           <label class="campo">
+            <span>Código de barras</span>
+            <input type="text" formControlName="codigoBarras" maxlength="50"
+                   placeholder="Opcional, p. ej. 7501234567890" />
+            @if (campoError('codigoBarras')) {
+              <small class="error">{{ campoError('codigoBarras') }}</small>
+            }
+            <small class="ayuda">Identificador para el lector. Diferente del SKU.</small>
+          </label>
+          <label class="campo">
             <span>Nombre *</span>
             <input type="text" formControlName="nombre" maxlength="120" />
             @if (campoError('nombre')) {
@@ -137,6 +146,7 @@ import { Categoria, ErrorApi, Marca, Producto } from '../../core/models';
             <thead>
               <tr>
                 <th>SKU</th>
+                <th>Código de barras</th>
                 <th>Nombre</th>
                 <th>Marca</th>
                 <th>Categoría</th>
@@ -151,6 +161,7 @@ import { Categoria, ErrorApi, Marca, Producto } from '../../core/models';
               @for (producto of productos; track producto.id) {
                 <tr [class.fila-inactiva]="!producto.activo">
                   <td class="mono">{{ producto.sku }}</td>
+                  <td class="mono">{{ producto.codigoBarras || '—' }}</td>
                   <td>{{ producto.nombre }}</td>
                   <td>{{ producto.marca }}</td>
                   <td>{{ producto.categoria }}</td>
@@ -200,6 +211,7 @@ export class ProductosComponent {
 
   readonly form = this.fb.nonNullable.group({
     sku: ['', Validators.required],
+    codigoBarras: [''],
     nombre: ['', Validators.required],
     marcaId: ['', Validators.required],
     categoriaId: ['', Validators.required],
@@ -261,7 +273,14 @@ export class ProductosComponent {
   abrirAlta(): void {
     this.formulario = { visible: true, id: null };
     this.errorForm = null;
-    this.form.reset({ sku: '', nombre: '', marcaId: '', categoriaId: '', unidad: '' });
+    this.form.reset({
+      sku: '',
+      codigoBarras: '',
+      nombre: '',
+      marcaId: '',
+      categoriaId: '',
+      unidad: '',
+    });
   }
 
   abrirEdicion(producto: Producto): void {
@@ -269,6 +288,7 @@ export class ProductosComponent {
     this.errorForm = null;
     this.form.setValue({
       sku: producto.sku,
+      codigoBarras: producto.codigoBarras ?? '',
       nombre: producto.nombre,
       marcaId: String(producto.marcaId),
       categoriaId: String(producto.categoriaId),
@@ -299,8 +319,9 @@ export class ProductosComponent {
     }
 
     const valor = this.form.getRawValue();
-    const cuerpo = {
+    const cuerpo: Partial<Producto> = {
       sku: valor.sku.trim(),
+      codigoBarras: valor.codigoBarras.trim() || null,
       nombre: valor.nombre.trim(),
       marcaId: Number(valor.marcaId),
       categoriaId: Number(valor.categoriaId),

@@ -52,6 +52,8 @@ import { ErrorApi, Usuario } from '../../core/models';
               <option value="">Seleccione…</option>
               <option [value]="1">Administrador</option>
               <option [value]="2">Almacenista</option>
+              <option [value]="3">Barra</option>
+              <option [value]="4">Socio</option>
             </select>
             @if (campoError('rolId')) {
               <small class="error">{{ campoError('rolId') }}</small>

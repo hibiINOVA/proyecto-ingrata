@@ -1,7 +1,9 @@
+using System.Text.Json;
 using Ingrata.Api.Modules.Catalog.Dtos;
 using Ingrata.Api.Shared.Bitacora;
 using Ingrata.Api.Shared.Dtos;
 using Ingrata.Api.Shared.Errores;
+using Ingrata.Api.Shared.Http;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -9,6 +11,7 @@ namespace Ingrata.Api.Modules.Catalog;
 
 [ApiController]
 [Route("api/productos")]
+[HabilitarBufferBody]
 public class ProductosController : ControllerBase
 {
     private readonly ICatalogoRepositorio _catalogo;
@@ -38,6 +41,21 @@ public class ProductosController : ControllerBase
         return Ok(Mapear(producto));
     }
 
+    [HttpGet("codigo-barras/{codigoBarras}")]
+    [Authorize]
+    public async Task<ActionResult<ProductoDto>> PorCodigoBarras(string codigoBarras)
+    {
+        var codigo = codigoBarras?.Trim();
+        if (string.IsNullOrWhiteSpace(codigo))
+            throw ExcepcionDeNegocio.NoEncontrado("No se encontro un producto con ese codigo de barras.");
+
+        var producto = await _catalogo.PorCodigoBarrasAsync(codigo);
+        if (producto is null || !producto.Activo)
+            throw ExcepcionDeNegocio.NoEncontrado("No se encontro un producto con ese codigo de barras.");
+
+        return Ok(Mapear(producto));
+    }
+
     [HttpPost]
     [Authorize(Roles = "Administrador")]
     public async Task<ActionResult<ProductoDto>> Alta([FromBody] ProductoRequest solicitud)
@@ -46,9 +64,12 @@ public class ProductosController : ControllerBase
         if (await _catalogo.ExisteSkuAsync(sku))
             throw ExcepcionDeNegocio.Conflicto("Ya existe un producto con ese SKU.");
 
+        if (await _catalogo.ExisteCodigoBarrasAsync(solicitud.CodigoBarras))
+            throw ExcepcionDeNegocio.Conflicto("Ya existe un producto con ese codigo de barras.");
+
         await ValidarRelacionesAsync(solicitud);
 
-        var producto = await _catalogo.AltaProductoAsync(sku, solicitud.Nombre,
+        var producto = await _catalogo.AltaProductoAsync(sku, solicitud.CodigoBarras, solicitud.Nombre,
             solicitud.MarcaId, solicitud.CategoriaId, solicitud.Unidad);
 
         await _bitacora.RegistrarDesdeContextoAsync(HttpContext, "catalogo",
@@ -66,9 +87,14 @@ public class ProductosController : ControllerBase
         if (producto is null)
             throw ExcepcionDeNegocio.NoEncontrado("El producto no existe.");
 
+        var codigoEnviado = await TieneCampoEnBodyAsync("codigoBarras");
+
         var sku = solicitud.Sku.Trim();
         if (await _catalogo.ExisteSkuAsync(sku, id))
             throw ExcepcionDeNegocio.Conflicto("Ya existe un producto con ese SKU.");
+
+        if (codigoEnviado && await _catalogo.ExisteCodigoBarrasAsync(solicitud.CodigoBarras, id))
+            throw ExcepcionDeNegocio.Conflicto("Ya existe un producto con ese codigo de barras.");
 
         await ValidarRelacionesAsync(solicitud);
 
@@ -80,7 +106,8 @@ public class ProductosController : ControllerBase
                 409);
 
         await _catalogo.EditarProductoAsync(id, sku, solicitud.Nombre,
-            solicitud.MarcaId, solicitud.CategoriaId, unidadSolicitada);
+            solicitud.MarcaId, solicitud.CategoriaId, unidadSolicitada,
+            solicitud.CodigoBarras, codigoEnviado);
 
         await _bitacora.RegistrarDesdeContextoAsync(HttpContext, "catalogo",
             $"Edicion de producto '{sku}'.");
@@ -119,10 +146,29 @@ public class ProductosController : ControllerBase
             throw ExcepcionDeNegocio.Validacion("Los datos de referencia no son validos.", errores);
     }
 
+    private async Task<bool> TieneCampoEnBodyAsync(string nombre)
+    {
+        if (!Request.Body.CanSeek)
+            return false;
+
+        Request.Body.Seek(0, SeekOrigin.Begin);
+        using var documento = await JsonDocument.ParseAsync(Request.Body);
+        if (documento.RootElement.ValueKind != JsonValueKind.Object)
+            return false;
+
+        foreach (var propiedad in documento.RootElement.EnumerateObject())
+        {
+            if (string.Equals(propiedad.Name, nombre, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
+    }
+
     private static ProductoDto Mapear(Shared.Datos.ProductoEntity p) => new()
     {
         Id = p.Id,
         Sku = p.Sku,
+        CodigoBarras = p.CodigoBarras,
         Nombre = p.Nombre,
         MarcaId = p.MarcaId,
         Marca = p.Marca?.Nombre ?? "",

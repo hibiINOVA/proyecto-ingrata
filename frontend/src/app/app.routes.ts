@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { adminGuard, authGuard } from './core/auth.guard';
+import { adminGuard, authGuard, rolGuard } from './core/auth.guard';
 import { DashboardComponent } from './pages/dashboard/dashboard.component';
 import { HistorialComponent } from './pages/historial/historial.component';
 import { LoginComponent } from './pages/login/login.component';
@@ -20,7 +20,7 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
       { path: 'dashboard', component: DashboardComponent },
       { path: 'productos', component: ProductosComponent },
-      { path: 'movimientos/nuevo', component: MovimientoNuevoComponent },
+      { path: 'movimientos/nuevo', component: MovimientoNuevoComponent, canActivate: [rolGuard], data: { roles: ['Administrador', 'Almacenista'] } },
       { path: 'historial', component: HistorialComponent },
       { path: 'marcas', component: MarcasComponent, canActivate: [adminGuard] },
       { path: 'categorias', component: CategoriasComponent, canActivate: [adminGuard] },

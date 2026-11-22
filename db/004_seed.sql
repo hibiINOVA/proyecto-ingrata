@@ -9,6 +9,10 @@ IF NOT EXISTS (SELECT 1 FROM dbo.Rol WHERE Id = 1)
   INSERT dbo.Rol (Id, Nombre) VALUES (1, 'Administrador');
 IF NOT EXISTS (SELECT 1 FROM dbo.Rol WHERE Id = 2)
   INSERT dbo.Rol (Id, Nombre) VALUES (2, 'Almacenista');
+IF NOT EXISTS (SELECT 1 FROM dbo.Rol WHERE Id = 3)
+  INSERT dbo.Rol (Id, Nombre) VALUES (3, 'Barra');
+IF NOT EXISTS (SELECT 1 FROM dbo.Rol WHERE Id = 4)
+  INSERT dbo.Rol (Id, Nombre) VALUES (4, 'Socio');
 GO
 
 /* ---- Datos ficticios solo para desarrollo ---- */

@@ -77,6 +77,12 @@ export class ApiService {
     return this.http.get<Producto[]>(`${this.base}/api/productos`, { params });
   }
 
+  getProductoPorCodigoBarras(codigoBarras: string): Observable<Producto> {
+    return this.http.get<Producto>(
+      `${this.base}/api/productos/codigo-barras/${encodeURIComponent(codigoBarras.trim())}`
+    );
+  }
+
   crearProducto(producto: Partial<Producto>): Observable<Producto> {
     return this.http.post<Producto>(`${this.base}/api/productos`, producto);
   }
