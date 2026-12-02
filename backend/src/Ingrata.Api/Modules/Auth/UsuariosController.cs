@@ -98,6 +98,34 @@ public class UsuariosController : ControllerBase
         return Ok(Mapear(actualizado!));
     }
 
+    /// <summary>Revoca todas las sesiones activas del usuario (fuerza cierre de sesion en todos los dispositivos).</summary>
+    /// <response code="404">No existe el usuario.</response>
+    /// <response code="409">Intento de revocar sesiones de la cuenta propia.</response>
+    [HttpPost("{id:int}/revocar-sesiones")]
+    [ProducesResponseType(typeof(UsuarioDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<UsuarioDto>> RevocarSesiones(int id)
+    {
+        var usuario = await _usuarios.PorIdAsync(id);
+        if (usuario is null)
+            throw ExcepcionDeNegocio.NoEncontrado("El usuario no existe.");
+
+        var yoId = HttpContext.User.ObtenerUsuarioId();
+        if (id == yoId)
+            throw new ExcepcionDeNegocio(CodigosError.DatosInvalidos,
+                "No puede revocar sus propias sesiones.", 409);
+
+        usuario.SesionesRevocadas = true;
+        await _db.SaveChangesAsync();
+
+        await _bitacora.RegistrarDesdeContextoAsync(HttpContext, "usuarios",
+            $"Revokacion de todas las sesiones de usuario '{usuario.Identificador}'.");
+
+        var actualizado = await _usuarios.PorIdAsync(id);
+        return Ok(Mapear(actualizado!));
+    }
+
     /// <summary>Activa o desactiva una cuenta. Protege la cuenta propia y al ultimo administrador.</summary>
     /// <response code="404">No existe el usuario.</response>
     /// <response code="409">Intento de desactivar la cuenta propia o al ultimo administrador.</response>
@@ -146,6 +174,7 @@ public class UsuariosController : ControllerBase
         RolId = u.RolId,
         Rol = u.Rol?.Nombre ?? "",
         Activo = u.Activo,
+        SesionesRevocadas = u.SesionesRevocadas,
         CreadoUtc = DateTime.SpecifyKind(u.CreadoUtc, DateTimeKind.Utc)
     };
 }

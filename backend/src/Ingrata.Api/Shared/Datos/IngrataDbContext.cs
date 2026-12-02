@@ -37,6 +37,7 @@ public class IngrataDbContext : DbContext
             e.Property(x => x.PasswordHash).HasMaxLength(400).IsRequired();
             e.Property(x => x.RolId);
             e.Property(x => x.Activo);
+            e.Property(x => x.SesionesRevocadas).HasDefaultValue(false);
             e.Property(x => x.CreadoUtc).HasDefaultValueSql("SYSUTCDATETIME()");
             e.HasOne(x => x.Rol).WithMany().HasForeignKey(x => x.RolId);
         });

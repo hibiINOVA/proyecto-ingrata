@@ -22,7 +22,8 @@ public class RegistroMovimiento
 
 public interface IMovimientoRepositorio
 {
-    Task<string> RegistrarAsync(RegistroMovimiento registro);
+    Task<(string Folio, int? ExistenciaResultado)> RegistrarAsync(RegistroMovimiento registro);
+    Task<bool> ProductoEstaActivoAsync(int productoId);
     Task<string> AnularAsync(long movimientoId, int usuarioId, string motivo);
     Task<InfoMovimiento?> ObtenerInfoAsync(long movimientoId);
     Task<int?> ObtenerExistenciaAsync(int productoId);
@@ -45,7 +46,7 @@ public sealed class MovimientoRepositorio : IMovimientoRepositorio
         _db = db;
     }
 
-    public async Task<string> RegistrarAsync(RegistroMovimiento registro)
+    public async Task<(string Folio, int? ExistenciaResultado)> RegistrarAsync(RegistroMovimiento registro)
     {
         using var conexion = _factory.Crear();
         var parametros = new DynamicParameters();
@@ -59,11 +60,15 @@ public sealed class MovimientoRepositorio : IMovimientoRepositorio
         parametros.Add("@Motivo", registro.Motivo);
         parametros.Add("@RequestId", registro.RequestId);
         parametros.Add("@Folio", direction: ParameterDirection.Output, size: 20);
+        parametros.Add("@ExistenciaResultado", direction: ParameterDirection.Output, dbType: DbType.Int32);
 
         await conexion.ExecuteAsync("dbo.sp_RegistrarMovimiento", parametros,
             commandType: CommandType.StoredProcedure);
 
-        return parametros.Get<string>("@Folio");
+        var folio = parametros.Get<string>("@Folio");
+        var existenciaResultado = parametros.Get<int?>("@ExistenciaResultado");
+
+        return (folio, existenciaResultado);
     }
 
     public async Task<string> AnularAsync(long movimientoId, int usuarioId, string motivo)
@@ -85,6 +90,12 @@ public sealed class MovimientoRepositorio : IMovimientoRepositorio
         _db.Movimientos.AsNoTracking()
             .Where(m => m.Id == movimientoId)
             .Select(m => new InfoMovimiento(m.Id, m.Tipo, m.ProductoId, m.Folio, m.Cantidad))
+            .FirstOrDefaultAsync();
+
+    public Task<bool> ProductoEstaActivoAsync(int productoId) =>
+        _db.Productos.AsNoTracking()
+            .Where(p => p.Id == productoId)
+            .Select(p => p.Activo)
             .FirstOrDefaultAsync();
 
     public Task<int?> ObtenerExistenciaAsync(int productoId) =>

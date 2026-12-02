@@ -3,6 +3,7 @@ import { adminGuard, authGuard, rolGuard } from './core/auth.guard';
 import { DashboardComponent } from './pages/dashboard/dashboard.component';
 import { HistorialComponent } from './pages/historial/historial.component';
 import { LoginComponent } from './pages/login/login.component';
+import { PerfilComponent } from './pages/perfil/perfil.component';
 import { MarcasComponent } from './pages/marcas/marcas.component';
 import { CategoriasComponent } from './pages/categorias/categorias.component';
 import { MovimientoNuevoComponent } from './pages/movimiento-nuevo/movimiento-nuevo.component';
@@ -21,6 +22,7 @@ export const routes: Routes = [
       { path: 'dashboard', component: DashboardComponent },
       { path: 'productos', component: ProductosComponent },
       { path: 'movimientos/nuevo', component: MovimientoNuevoComponent, canActivate: [rolGuard], data: { roles: ['Administrador', 'Almacenista'] } },
+      { path: 'perfil', component: PerfilComponent },
       { path: 'historial', component: HistorialComponent },
       { path: 'marcas', component: MarcasComponent, canActivate: [adminGuard] },
       { path: 'categorias', component: CategoriasComponent, canActivate: [adminGuard] },

@@ -10,7 +10,8 @@ namespace Ingrata.Api.Modules.Auth;
 
 public interface IJwtTokenService
 {
-    (string Token, DateTime ExpiraUtc, Guid Jti) Crear(UsuarioEntity usuario);
+    (string Token, DateTime ExpiraUtc, Guid Jti) CrearAcceso(UsuarioEntity usuario);
+    (string Token, DateTime ExpiraUtc, Guid Jti) CrearRefresh(UsuarioEntity usuario);
 }
 
 public sealed class JwtTokenService : IJwtTokenService
@@ -19,18 +20,29 @@ public sealed class JwtTokenService : IJwtTokenService
 
     public JwtTokenService(IOptions<JwtOptions> opciones) => _opciones = opciones.Value;
 
-    public (string Token, DateTime ExpiraUtc, Guid Jti) Crear(UsuarioEntity usuario)
+    public (string Token, DateTime ExpiraUtc, Guid Jti) CrearAcceso(UsuarioEntity usuario)
+    {
+        return CrearToken(usuario, _opciones.ExpireMinutes, "access");
+    }
+
+    public (string Token, DateTime ExpiraUtc, Guid Jti) CrearRefresh(UsuarioEntity usuario)
+    {
+        return CrearToken(usuario, _opciones.RefreshExpireDays * 60 * 24, "refresh");
+    }
+
+    private (string Token, DateTime ExpiraUtc, Guid Jti) CrearToken(UsuarioEntity usuario, int expireMinutes, string tipo)
     {
         if (string.IsNullOrWhiteSpace(_opciones.Key) || _opciones.Key.Length < 32)
             throw new InvalidOperationException(
                 "Jwt:Key no esta definido o tiene menos de 32 caracteres. Configuralo en variables de entorno.");
 
         var jti = Guid.NewGuid();
-        var expira = DateTime.UtcNow.AddMinutes(_opciones.ExpireMinutes);
+        var expira = DateTime.UtcNow.AddMinutes(expireMinutes);
 
         var claims = new List<Claim>
         {
             new("jti", jti.ToString()),
+            new("tipo", tipo),
             new("usuario_id", usuario.Id.ToString()),
             new("identificador", usuario.Identificador),
             new("nombre", usuario.NombreCompleto),

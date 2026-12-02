@@ -5,6 +5,7 @@ public sealed class JwtOptions
     public const string Seccion = "Jwt";
     public string Key { get; set; } = "";
     public int ExpireMinutes { get; set; } = 30;
+    public int RefreshExpireDays { get; set; } = 7;
     public string Issuer { get; set; } = "InventarioIngrata";
     public string Audience { get; set; } = "InventarioIngrata";
 }

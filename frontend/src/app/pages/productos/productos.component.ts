@@ -227,8 +227,8 @@ export class ProductosComponent {
         activo: activo === '' ? undefined : activo === 'true',
       })
       .subscribe({
-        next: (productos) => {
-          this.productos = productos;
+        next: (respuesta) => {
+          this.productos = respuesta.elementos;
           this.cargando = false;
         },
         error: (err: ErrorApi) => {

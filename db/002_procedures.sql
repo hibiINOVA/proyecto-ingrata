@@ -17,7 +17,8 @@ CREATE OR ALTER PROCEDURE dbo.sp_RegistrarMovimiento
   @Destino NVARCHAR(120) = NULL,
   @Motivo NVARCHAR(300) = NULL,
   @RequestId UNIQUEIDENTIFIER = NULL,
-  @Folio NVARCHAR(20) OUTPUT
+  @Folio NVARCHAR(20) OUTPUT,
+  @ExistenciaResultado INT OUTPUT
 AS
 BEGIN
   SET NOCOUNT ON;
@@ -56,6 +57,10 @@ BEGIN
       ROLLBACK;
       THROW 50001, 'Saldo insuficiente', 1;
     END
+
+    SELECT @ExistenciaResultado = Existencia
+      FROM dbo.SaldoProducto
+     WHERE ProductoId = @ProductoId;
 
     SET @Folio = CONCAT('MOV-', FORMAT(NEXT VALUE FOR dbo.SeqFolio, '000000'));
 

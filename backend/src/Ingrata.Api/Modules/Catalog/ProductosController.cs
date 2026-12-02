@@ -25,10 +25,16 @@ public class ProductosController : ControllerBase
 
     [HttpGet]
     [Authorize]
-    public async Task<ActionResult<List<ProductoDto>>> Listar([FromQuery] ProductoFiltros filtros)
+    public async Task<ActionResult<RespuestaPaginada<ProductoDto>>> Listar([FromQuery] ProductoFiltros filtros)
     {
-        var lista = await _catalogo.ListarProductosAsync(filtros);
-        return Ok(lista.Select(Mapear).ToList());
+        var paginado = await _catalogo.ListarProductosAsync(filtros);
+        return Ok(new RespuestaPaginada<ProductoDto>
+        {
+            Pagina = paginado.Pagina,
+            Tamano = paginado.Tamano,
+            Total = paginado.Total,
+            Elementos = paginado.Elementos.Select(Mapear).ToList()
+        });
     }
 
     [HttpGet("{id:int}")]

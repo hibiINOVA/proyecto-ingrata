@@ -1,3 +1,4 @@
+using System.Transactions;
 using Ingrata.Api.Modules.Movements.Dtos;
 using Ingrata.Api.Shared.Bitacora;
 using Ingrata.Api.Shared.Dtos;
@@ -39,11 +40,16 @@ public sealed class MovimientoService : IMovimientoService
         var movimiento = _factory.Crear(tipo);
         movimiento.ValidarDatos(solicitud);
 
+        if (!await _repositorio.ProductoEstaActivoAsync(solicitud.ProductoId))
+            throw ExcepcionDeNegocio.NoEncontrado("El producto no existe o esta inactivo.");
+
         if (tipo == 3 && rol != "Administrador" && !_opciones.PermitirMermaAlmacenista)
             throw ExcepcionDeNegocio.SinPermiso(
                 "Su rol no tiene autorizacion para registrar mermas.");
 
-        var folio = await _repositorio.RegistrarAsync(new RegistroMovimiento
+        using var scope = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled);
+
+        var (folio, existencia) = await _repositorio.RegistrarAsync(new RegistroMovimiento
         {
             Tipo = movimiento.Tipo,
             ProductoId = solicitud.ProductoId,
@@ -56,8 +62,9 @@ public sealed class MovimientoService : IMovimientoService
             RequestId = solicitud.RequestId
         });
 
-        var existencia = await _repositorio.ObtenerExistenciaAsync(solicitud.ProductoId);
         var movimientoId = await _repositorio.ObtenerIdPorFolioAsync(folio);
+
+        scope.Complete();
 
         return new ResultadoMovimiento
         {

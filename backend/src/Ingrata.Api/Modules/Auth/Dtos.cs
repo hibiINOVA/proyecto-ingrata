@@ -24,7 +24,9 @@ public class UsuarioSesionDto
 public class LoginResponse
 {
     public string Token { get; set; } = "";
+    public string RefreshToken { get; set; } = "";
     public DateTime ExpiraUtc { get; set; }
+    public DateTime RefreshExpiraUtc { get; set; }
     public UsuarioSesionDto Usuario { get; set; } = new();
 }
 
@@ -36,7 +38,24 @@ public class UsuarioDto
     public byte RolId { get; set; }
     public string Rol { get; set; } = "";
     public bool Activo { get; set; }
+    public bool SesionesRevocadas { get; set; }
     public DateTime CreadoUtc { get; set; }
+}
+
+public class CambiarContrasenaRequest
+{
+    [Required(ErrorMessage = "La contrasena actual es obligatoria.")]
+    public string ContrasenaActual { get; set; } = "";
+
+    [Required(ErrorMessage = "La nueva contrasena es obligatoria.")]
+    [MinLength(8, ErrorMessage = "La contrasena debe tener al menos 8 caracteres.")]
+    public string NuevaContrasena { get; set; } = "";
+}
+
+public class RefreshTokenRequest
+{
+    [Required(ErrorMessage = "El token de refresh es obligatorio.")]
+    public string RefreshToken { get; set; } = "";
 }
 
 public class CrearUsuarioRequest

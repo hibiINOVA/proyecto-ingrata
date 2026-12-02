@@ -157,11 +157,18 @@ builder.Services
                     return;
                 }
 
+                var tipoToken = contexto.Principal?.FindFirst("tipo")?.Value ?? "access";
+                if (tipoToken != "access")
+                {
+                    contexto.Fail("El token no es un token de acceso valido.");
+                    return;
+                }
+
                 var usuarioIdTexto = contexto.Principal?.FindFirst("usuario_id")?.Value;
                 if (!int.TryParse(usuarioIdTexto, out var usuarioId) ||
-                    !await db.Usuarios.AnyAsync(u => u.Id == usuarioId && u.Activo))
+                    !await db.Usuarios.AnyAsync(u => u.Id == usuarioId && u.Activo && !u.SesionesRevocadas))
                 {
-                    contexto.Fail("La cuenta no existe o esta desactivada.");
+                    contexto.Fail("La cuenta no existe, esta desactivada o sus sesiones fueron revocadas.");
                 }
             },
             OnChallenge = async contexto =>

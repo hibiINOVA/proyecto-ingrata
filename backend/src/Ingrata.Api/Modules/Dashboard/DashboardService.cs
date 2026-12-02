@@ -83,26 +83,24 @@ public sealed class DashboardService : IDashboardService
         if (hasta.HasValue)
             movimientos = movimientos.Where(m => m.FechaUtc < hasta.Value);
 
-        async Task<int> SumaAsync(IQueryable<MovimientoEntity> consulta) =>
-            await consulta.SumAsync(m => (int?)m.Cantidad) ?? 0;
+        var totales = await movimientos
+            .GroupBy(m => 1)
+            .Select(g => new
+            {
+                EntradasBrutas = g.Where(m => m.Tipo == 1).Sum(m => (int?)m.Cantidad) ?? 0,
+                EntradasRevertidas = g.Where(m => m.Tipo == 4).Where(m => m.MovimientoOriginal!.Tipo == 1).Sum(m => (int?)m.Cantidad) ?? 0,
+                EntregasBrutas = g.Where(m => m.Tipo == 2).Sum(m => (int?)m.Cantidad) ?? 0,
+                EntregasRevertidas = g.Where(m => m.Tipo == 4).Where(m => m.MovimientoOriginal!.Tipo == 2).Sum(m => (int?)m.Cantidad) ?? 0,
+                MermasBrutas = g.Where(m => m.Tipo == 3).Sum(m => (int?)m.Cantidad) ?? 0,
+                MermasRevertidas = g.Where(m => m.Tipo == 4).Where(m => m.MovimientoOriginal!.Tipo == 3).Sum(m => (int?)m.Cantidad) ?? 0,
+            })
+            .FirstOrDefaultAsync();
 
-        var entradasBrutas = await SumaAsync(movimientos.Where(m => m.Tipo == 1));
-        var entradasRevertidas = await SumaAsync(
-            movimientos.Where(m => m.Tipo == 4 && m.MovimientoOriginal!.Tipo == 1));
-
-        var entregasBrutas = await SumaAsync(movimientos.Where(m => m.Tipo == 2));
-        var entregasRevertidas = await SumaAsync(
-            movimientos.Where(m => m.Tipo == 4 && m.MovimientoOriginal!.Tipo == 2));
-
-        var mermasBrutas = await SumaAsync(movimientos.Where(m => m.Tipo == 3));
-        var mermasRevertidas = await SumaAsync(
-            movimientos.Where(m => m.Tipo == 4 && m.MovimientoOriginal!.Tipo == 3));
-
-        var totales = new TotalesPeriodoDto
+        var totalesDto = new TotalesPeriodoDto
         {
-            Entradas = entradasBrutas - entradasRevertidas,
-            Entregas = entregasBrutas - entregasRevertidas,
-            Mermas = mermasBrutas - mermasRevertidas
+            Entradas = totales!.EntradasBrutas - totales.EntradasRevertidas,
+            Entregas = totales.EntregasBrutas - totales.EntregasRevertidas,
+            Mermas = totales.MermasBrutas - totales.MermasRevertidas
         };
 
         var ahoraUtc = _tiempo.AhoraUtc;
@@ -113,7 +111,7 @@ public sealed class DashboardService : IDashboardService
             Hasta = hasta,
             TotalExistencias = existencias.Sum(e => e.Existencia),
             Existencias = existencias,
-            Totales = totales,
+            Totales = totalesDto,
             AhoraUtc = ahoraUtc,
             AhoraLocal = _tiempo.ALocal(ahoraUtc),
             ZonaHoraria = _tiempo.ZonaHoraria

@@ -75,4 +75,6 @@ public class ProductoFiltros
     public int? MarcaId { get; set; }
     public int? CategoriaId { get; set; }
     public bool? Activo { get; set; }
+    public int Pagina { get; set; } = 1;
+    public int Tamano { get; set; } = 20;
 }

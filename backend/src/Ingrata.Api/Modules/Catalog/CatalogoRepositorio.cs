@@ -1,5 +1,6 @@
 using Ingrata.Api.Modules.Catalog.Dtos;
 using Ingrata.Api.Shared.Datos;
+using Ingrata.Api.Shared.Dtos;
 using Microsoft.EntityFrameworkCore;
 
 namespace Ingrata.Api.Modules.Catalog;
@@ -20,7 +21,7 @@ public interface ICatalogoRepositorio
     Task EditarCategoriaAsync(int id, string nombre);
     Task CambiarEstadoCategoriaAsync(int id, bool activo);
 
-    Task<List<ProductoEntity>> ListarProductosAsync(ProductoFiltros filtros);
+    Task<RespuestaPaginada<ProductoEntity>> ListarProductosAsync(ProductoFiltros filtros);
     Task<ProductoEntity?> PorIdProductoAsync(int id);
     Task<ProductoEntity?> PorCodigoBarrasAsync(string codigoBarras);
     Task<bool> ExisteSkuAsync(string sku, int? excluirId = null);
@@ -113,8 +114,11 @@ public sealed class CatalogoRepositorio : ICatalogoRepositorio
         await _db.SaveChangesAsync();
     }
 
-    public Task<List<ProductoEntity>> ListarProductosAsync(ProductoFiltros filtros)
+    public async Task<RespuestaPaginada<ProductoEntity>> ListarProductosAsync(ProductoFiltros filtros)
     {
+        var pagina = Math.Max(1, filtros.Pagina);
+        var tamano = Math.Clamp(filtros.Tamano, 1, 100);
+
         var consulta = _db.Productos.AsNoTracking()
             .Include(p => p.Marca)
             .Include(p => p.Categoria)
@@ -137,7 +141,21 @@ public sealed class CatalogoRepositorio : ICatalogoRepositorio
         if (filtros.Activo.HasValue)
             consulta = consulta.Where(p => p.Activo == filtros.Activo.Value);
 
-        return consulta.OrderBy(p => p.Nombre).ToListAsync();
+        var total = await consulta.CountAsync();
+
+        var elementos = await consulta
+            .OrderBy(p => p.Nombre)
+            .Skip((pagina - 1) * tamano)
+            .Take(tamano)
+            .ToListAsync();
+
+        return new RespuestaPaginada<ProductoEntity>
+        {
+            Pagina = pagina,
+            Tamano = tamano,
+            Total = total,
+            Elementos = elementos
+        };
     }
 
     public Task<ProductoEntity?> PorIdProductoAsync(int id) =>

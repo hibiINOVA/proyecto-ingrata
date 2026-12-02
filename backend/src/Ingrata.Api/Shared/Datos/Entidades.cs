@@ -14,6 +14,7 @@ public class UsuarioEntity
     public string PasswordHash { get; set; } = "";
     public byte RolId { get; set; }
     public bool Activo { get; set; }
+    public bool SesionesRevocadas { get; set; }
     public DateTime CreadoUtc { get; set; }
 
     public RolEntity? Rol { get; set; }

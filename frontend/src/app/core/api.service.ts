@@ -60,7 +60,7 @@ export class ApiService {
     return this.http.patch<Categoria>(`${this.base}/api/categorias/${id}/estado`, { activo });
   }
 
-  getProductos(filtros: { texto?: string; marcaId?: number; categoriaId?: number; activo?: boolean } = {}): Observable<Producto[]> {
+  getProductos(filtros: { texto?: string; marcaId?: number; categoriaId?: number; activo?: boolean; pagina?: number; tamano?: number } = {}): Observable<RespuestaPaginada<Producto>> {
     let params = new HttpParams();
     if (filtros.texto) {
       params = params.set('texto', filtros.texto);
@@ -74,7 +74,13 @@ export class ApiService {
     if (filtros.activo !== undefined) {
       params = params.set('activo', String(filtros.activo));
     }
-    return this.http.get<Producto[]>(`${this.base}/api/productos`, { params });
+    if (filtros.pagina !== undefined) {
+      params = params.set('pagina', String(filtros.pagina));
+    }
+    if (filtros.tamano !== undefined) {
+      params = params.set('tamano', String(filtros.tamano));
+    }
+    return this.http.get<RespuestaPaginada<Producto>>(`${this.base}/api/productos`, { params });
   }
 
   getProductoPorCodigoBarras(codigoBarras: string): Observable<Producto> {

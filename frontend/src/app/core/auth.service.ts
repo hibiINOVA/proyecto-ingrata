@@ -5,6 +5,7 @@ import { environment } from '../../environments/environment';
 import { LoginResponse, UsuarioSesion } from './models';
 
 const CLAVE_TOKEN = 'ingrata_token';
+const CLAVE_REFRESH = 'ingrata_refresh';
 const CLAVE_USUARIO = 'ingrata_usuario';
 
 @Injectable({ providedIn: 'root' })
@@ -64,10 +65,34 @@ export class AuthService {
       .pipe(
         tap((respuesta) => {
           localStorage.setItem(CLAVE_TOKEN, respuesta.token);
+          localStorage.setItem(CLAVE_REFRESH, respuesta.refreshToken);
           localStorage.setItem(CLAVE_USUARIO, JSON.stringify(respuesta.usuario));
           this.estado.next({ token: respuesta.token, usuario: respuesta.usuario });
         })
       );
+  }
+
+  refresh(): Observable<LoginResponse> {
+    const refreshToken = localStorage.getItem(CLAVE_REFRESH);
+    if (!refreshToken) {
+      throw new Error('No hay token de refresh.');
+    }
+    return this.http
+      .post<LoginResponse>(`${environment.apiUrl}/api/auth/refresh`, { refreshToken })
+      .pipe(
+        tap((respuesta) => {
+          localStorage.setItem(CLAVE_TOKEN, respuesta.token);
+          localStorage.setItem(CLAVE_REFRESH, respuesta.refreshToken);
+          this.estado.next({ token: respuesta.token, usuario: respuesta.usuario });
+        })
+      );
+  }
+
+  cambiarContrasena(contrasenaActual: string, nuevaContrasena: string): Observable<{ mensaje: string }> {
+    return this.http.post<{ mensaje: string }>(
+      `${environment.apiUrl}/api/auth/cambiar-contrasena`,
+      { contrasenaActual, nuevaContrasena }
+    );
   }
 
   logout(): void {
@@ -82,6 +107,7 @@ export class AuthService {
 
   limpiar(): void {
     localStorage.removeItem(CLAVE_TOKEN);
+    localStorage.removeItem(CLAVE_REFRESH);
     localStorage.removeItem(CLAVE_USUARIO);
     this.estado.next({ token: null, usuario: null });
   }

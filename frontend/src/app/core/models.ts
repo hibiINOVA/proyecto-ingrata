@@ -8,7 +8,9 @@ export interface UsuarioSesion {
 
 export interface LoginResponse {
   token: string;
+  refreshToken: string;
   expiraUtc: string;
+  refreshExpiraUtc: string;
   usuario: UsuarioSesion;
 }
 
