@@ -97,7 +97,7 @@ type TipoMovimiento = 'entradas' | 'entregas' | 'mermas';
           <div class="alerta alerta-error" role="alert">{{ error.mensaje }}</div>
         }
 
-        <div class="acciones">
+        <div class="acciones acciones-movimiento">
           <button type="submit" class="btn btn-primario" [disabled]="ocupado">
             {{ ocupado ? 'Registrando…' : 'Registrar movimiento' }}
           </button>

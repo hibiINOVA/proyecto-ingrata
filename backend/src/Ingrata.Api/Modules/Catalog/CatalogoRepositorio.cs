@@ -22,10 +22,14 @@ public interface ICatalogoRepositorio
 
     Task<List<ProductoEntity>> ListarProductosAsync(ProductoFiltros filtros);
     Task<ProductoEntity?> PorIdProductoAsync(int id);
+    Task<ProductoEntity?> PorCodigoBarrasAsync(string codigoBarras);
     Task<bool> ExisteSkuAsync(string sku, int? excluirId = null);
+    Task<bool> ExisteCodigoBarrasAsync(string? codigoBarras, int? excluirId = null);
     Task<bool> ProductoTieneMovimientosAsync(int productoId);
-    Task<ProductoEntity> AltaProductoAsync(string sku, string nombre, int marcaId, int categoriaId, string unidad);
-    Task EditarProductoAsync(int id, string sku, string nombre, int marcaId, int categoriaId, string unidad);
+    Task<ProductoEntity> AltaProductoAsync(string sku, string? codigoBarras, string nombre,
+        int marcaId, int categoriaId, string unidad);
+    Task EditarProductoAsync(int id, string sku, string nombre, int marcaId, int categoriaId,
+        string unidad, string? codigoBarras, bool modificarCodigo);
     Task CambiarEstadoProductoAsync(int id, bool activo);
 }
 
@@ -143,21 +147,39 @@ public sealed class CatalogoRepositorio : ICatalogoRepositorio
             .Include(p => p.Saldo)
             .FirstOrDefaultAsync(p => p.Id == id);
 
+    public Task<ProductoEntity?> PorCodigoBarrasAsync(string codigoBarras) =>
+        _db.Productos.AsNoTracking()
+            .Include(p => p.Marca)
+            .Include(p => p.Categoria)
+            .Include(p => p.Saldo)
+            .FirstOrDefaultAsync(p => p.CodigoBarras == codigoBarras);
+
     public Task<bool> ExisteSkuAsync(string sku, int? excluirId = null) =>
         _db.Productos.AnyAsync(p => p.Sku == sku &&
                                      (excluirId == null || p.Id != excluirId));
 
+    public async Task<bool> ExisteCodigoBarrasAsync(string? codigoBarras, int? excluirId = null)
+    {
+        var codigo = NormalizarCodigoBarras(codigoBarras);
+        if (codigo is null)
+            return false;
+
+        return await _db.Productos.AnyAsync(p => p.CodigoBarras == codigo &&
+                                                  (excluirId == null || p.Id != excluirId));
+    }
+
     public Task<bool> ProductoTieneMovimientosAsync(int productoId) =>
         _db.Movimientos.AnyAsync(m => m.ProductoId == productoId);
 
-    public async Task<ProductoEntity> AltaProductoAsync(string sku, string nombre,
-        int marcaId, int categoriaId, string unidad)
+    public async Task<ProductoEntity> AltaProductoAsync(string sku, string? codigoBarras,
+        string nombre, int marcaId, int categoriaId, string unidad)
     {
         await using var transaccion = await _db.Database.BeginTransactionAsync();
 
         var producto = new ProductoEntity
         {
             Sku = sku.Trim(),
+            CodigoBarras = NormalizarCodigoBarras(codigoBarras),
             Nombre = nombre.Trim(),
             MarcaId = marcaId,
             CategoriaId = categoriaId,
@@ -175,7 +197,7 @@ public sealed class CatalogoRepositorio : ICatalogoRepositorio
     }
 
     public async Task EditarProductoAsync(int id, string sku, string nombre,
-        int marcaId, int categoriaId, string unidad)
+        int marcaId, int categoriaId, string unidad, string? codigoBarras, bool modificarCodigo)
     {
         var producto = await _db.Productos.FindAsync(id) ?? throw new KeyNotFoundException();
         producto.Sku = sku.Trim();
@@ -183,6 +205,8 @@ public sealed class CatalogoRepositorio : ICatalogoRepositorio
         producto.MarcaId = marcaId;
         producto.CategoriaId = categoriaId;
         producto.Unidad = unidad.Trim();
+        if (modificarCodigo)
+            producto.CodigoBarras = NormalizarCodigoBarras(codigoBarras);
         await _db.SaveChangesAsync();
     }
 
@@ -191,5 +215,13 @@ public sealed class CatalogoRepositorio : ICatalogoRepositorio
         var producto = await _db.Productos.FindAsync(id) ?? throw new KeyNotFoundException();
         producto.Activo = activo;
         await _db.SaveChangesAsync();
+    }
+
+    private static string? NormalizarCodigoBarras(string? codigoBarras)
+    {
+        if (string.IsNullOrWhiteSpace(codigoBarras))
+            return null;
+        var codigo = codigoBarras.Trim();
+        return codigo.Length == 0 ? null : codigo;
     }
 }

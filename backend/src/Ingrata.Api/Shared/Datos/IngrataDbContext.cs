@@ -65,6 +65,8 @@ public class IngrataDbContext : DbContext
             e.HasKey(x => x.Id);
             e.Property(x => x.Sku).HasMaxLength(40).IsRequired();
             e.HasIndex(x => x.Sku).IsUnique();
+            e.Property(x => x.CodigoBarras).HasMaxLength(50);
+            e.HasIndex(x => x.CodigoBarras).IsUnique().HasFilter("[CodigoBarras] IS NOT NULL");
             e.Property(x => x.Nombre).HasMaxLength(120).IsRequired();
             e.Property(x => x.Unidad).HasMaxLength(20).IsRequired();
             e.Property(x => x.Activo).HasDefaultValue(true);

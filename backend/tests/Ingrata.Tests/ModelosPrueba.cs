@@ -9,7 +9,7 @@ public record UsuarioJson(int Id, string Identificador, string NombreCompleto, i
 public record MarcaJson(int Id, string Nombre, bool Activo);
 public record CategoriaJson(int Id, string Nombre, bool Activo);
 
-public record ProductoJson(int Id, string Sku, string Nombre, int MarcaId, string Marca,
+public record ProductoJson(int Id, string Sku, string? CodigoBarras, string Nombre, int MarcaId, string Marca,
     int CategoriaId, string Categoria, string Unidad, bool Activo, int Existencia);
 
 public record MovimientoResultadoJson(long? Id, string Folio, int Tipo, string TipoNombre,

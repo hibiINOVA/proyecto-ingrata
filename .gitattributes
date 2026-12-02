@@ -1,0 +1,6 @@
+# Normaliza finales de linea para que los scripts de shell funcionen en Linux
+* text=auto
+*.sh text eol=lf
+Dockerfile text eol=lf
+db/Dockerfile text eol=lf
+backend/Dockerfile text eol=lf

@@ -37,6 +37,7 @@ export interface Categoria {
 export interface Producto {
   id: number;
   sku: string;
+  codigoBarras?: string | null;
   nombre: string;
   marcaId: number;
   marca: string;
