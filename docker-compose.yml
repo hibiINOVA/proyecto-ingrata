@@ -33,7 +33,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
       ASPNETCORE_URLS: http://+:8080
-      ConnectionStrings__Default: ${ConnectionStrings__Default:?Define ConnectionStrings__Default en .env}
+      ConnectionStrings__DefaultConnection: ${ConnectionStrings__DefaultConnection:?Define ConnectionStrings__DefaultConnection en .env}
       Jwt__Key: ${Jwt__Key:?Define Jwt__Key en .env}
       Jwt__ExpireMinutes: ${Jwt__ExpireMinutes:-30}
       Jwt__Issuer: ${Jwt__Issuer:-InventarioIngrata}
@@ -48,7 +48,8 @@ services:
       App__DemoConcurrenciaMaxima: ${App__DemoConcurrenciaMaxima:-4}
       BOOTSTRAP_ADMIN_ID: ${BOOTSTRAP_ADMIN_ID:-}
       BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
-      Cors__AllowedOrigin: ${CORS_ORIGIN:-http://localhost:4200}
+      Cors__AllowedOrigins__0: ${CORS_ORIGIN_0:-http://localhost:4200}
+      Cors__AllowedOrigins__1: ${CORS_ORIGIN_1:-https://hibiINOVA.github.io}
     ports:
       - "${API_PORT:-8080}:8080"
     depends_on:

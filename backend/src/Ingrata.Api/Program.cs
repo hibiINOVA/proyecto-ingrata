@@ -37,13 +37,13 @@ if (string.IsNullOrWhiteSpace(cadenaConexion))
 {
     if (!modoDump)
         throw new InvalidOperationException(
-            "Falta ConnectionStrings:Default. Definela en variables de entorno (ver .env.example).");
+            "Falta ConnectionStrings:DefaultConnection. Definela en variables de entorno (ver .env.example).");
 
     builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
     {
-        ["ConnectionStrings:Default"] = "Server=dump;Database=dump;TrustServerCertificate=True"
+        ["ConnectionStrings:DefaultConnection"] = "Server=dump;Database=dump;TrustServerCertificate=True"
     });
-    cadenaConexion = builder.Configuration.GetConnectionString("Default");
+    cadenaConexion = builder.Configuration.GetConnectionString("DefaultConnection");
 }
 
 var jwtKey = builder.Configuration["Jwt:Key"];
@@ -235,8 +235,6 @@ if (swaggerHabilitado)
         opciones.DisplayRequestDuration();
     });
 }
-
-app.MapGet("/health", () => Results.Ok(new { estado = "sano", servicio = "Ingrata.Api" }));
 
 app.UseMiddleware<ManejadorExcepcionesMiddleware>();
 app.UseMiddleware<TelemetriaMiddleware>();
