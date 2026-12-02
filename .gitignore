@@ -20,3 +20,8 @@ npm-debug.log*
 # Sistema
 .DS_Store
 Thumbs.db
+
+# Secretos y publicados (no subir a Git)
+appsettings.Production.json
+backend/publish/
+publish/

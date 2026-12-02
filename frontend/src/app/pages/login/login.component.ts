@@ -51,6 +51,11 @@ import { ErrorApi } from '../../core/models';
           <button type="submit" class="btn btn-primario btn-block" [disabled]="ocupado">
             {{ ocupado ? 'Ingresando…' : 'Ingresar' }}
           </button>
+
+          <button type="button" class="btn btn-secundario btn-block" (click)="rellenarDemo()" [disabled]="ocupado">
+            Acceso Demo Rápido
+          </button>
+          <small class="demo-nota">Demo: usa BOOTSTRAP_ADMIN_ID / BOOTSTRAP_ADMIN_PASSWORD del backend.</small>
         </section>
       </form>
     </div>
@@ -96,5 +101,9 @@ export class LoginComponent {
         this.error = err;
       },
     });
+  }
+
+  rellenarDemo(): void {
+    this.formulario.setValue({ identificador: 'admin', password: 'DemoAdmin.123' });
   }
 }

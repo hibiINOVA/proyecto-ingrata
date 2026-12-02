@@ -15,6 +15,7 @@ using Ingrata.Api.Shared.Tiempo;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using Swashbuckle.AspNetCore.Swagger;
@@ -31,7 +32,7 @@ var rutaDump = indiceDump >= 0 && indiceDump + 1 < argumentos.Count
     : null;
 var modoDump = rutaDump is not null;
 
-var cadenaConexion = builder.Configuration.GetConnectionString("Default");
+var cadenaConexion = builder.Configuration.GetConnectionString("DefaultConnection");
 if (string.IsNullOrWhiteSpace(cadenaConexion))
 {
     if (!modoDump)
@@ -191,11 +192,12 @@ builder.Services
 
 builder.Services.AddAuthorization();
 
-var origenFrontend = builder.Configuration["Cors:AllowedOrigin"] ?? "http://localhost:4200";
+var origenesPermitidos = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? new[] { "http://localhost:4200" };
 builder.Services.AddCors(opciones => opciones.AddPolicy("Frontend", politica => politica
-    .WithOrigins(origenFrontend)
-    .AllowAnyHeader()
-    .AllowAnyMethod()));
+    .WithOrigins(origenesPermitidos)
+    .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
+    .WithHeaders("Authorization", "Content-Type")
+    .AllowCredentials()));
 
 builder.Services.AddControllers().ConfigureApiBehaviorOptions(opciones =>
 {
@@ -220,15 +222,21 @@ builder.Services.AddControllers().ConfigureApiBehaviorOptions(opciones =>
 
 var app = builder.Build();
 
-app.UseSwagger(opciones => opciones.RouteTemplate = "openapi/{documentName}.json");
-app.UseSwaggerUI(opciones =>
+var swaggerHabilitado = builder.Configuration.GetValue<bool>("Swagger:Enabled");
+if (swaggerHabilitado)
 {
-    opciones.SwaggerEndpoint("/openapi/v1.json", "Inventario Ingrata v1");
-    opciones.RoutePrefix = "docs";
-    opciones.DocumentTitle = "Inventario Ingrata — API";
-    opciones.EnablePersistAuthorization();
-    opciones.DisplayRequestDuration();
-});
+    app.UseSwagger(opciones => opciones.RouteTemplate = "openapi/{documentName}.json");
+    app.UseSwaggerUI(opciones =>
+    {
+        opciones.SwaggerEndpoint("/openapi/v1.json", "Inventario Ingrata v1");
+        opciones.RoutePrefix = "docs";
+        opciones.DocumentTitle = "Inventario Ingrata — API";
+        opciones.EnablePersistAuthorization();
+        opciones.DisplayRequestDuration();
+    });
+}
+
+app.MapGet("/health", () => Results.Ok(new { estado = "sano", servicio = "Ingrata.Api" }));
 
 app.UseMiddleware<ManejadorExcepcionesMiddleware>();
 app.UseMiddleware<TelemetriaMiddleware>();

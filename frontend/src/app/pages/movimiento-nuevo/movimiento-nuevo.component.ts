@@ -142,7 +142,7 @@ export class MovimientoNuevoComponent {
   });
 
   constructor(private readonly api: ApiService) {
-    this.api.getProductos({ activo: true }).subscribe((productos) => (this.productos = productos));
+    this.api.getProductos({ activo: true }).subscribe((productos) => (this.productos = productos.elementos));
   }
 
   get productosActivos(): Producto[] {
@@ -206,7 +206,7 @@ export class MovimientoNuevoComponent {
           this.ocupado = false;
           this.resultado = resultado;
           this.requestId = crypto.randomUUID();
-          this.api.getProductos({ activo: true }).subscribe((productos) => (this.productos = productos));
+          this.api.getProductos({ activo: true }).subscribe((productos) => (this.productos = productos.elementos));
         },
         error: (err: ErrorApi) => {
           // Los datos capturados se conservan ante el error (IU-02)
