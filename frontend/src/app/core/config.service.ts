@@ -15,11 +15,18 @@ export class ConfigService {
       return;
     }
     try {
-      const res = await fetch('https://raw.githubusercontent.com/hibiINOVA/proyecto-ingrata/main/url.txt?t=' + Date.now(), { cache: 'no-store' });
+      const res = await fetch(
+        `https://api.github.com/repos/hibiINOVA/proyecto-ingrata/contents/url.txt?ref=main&t=${Date.now()}`,
+        { cache: 'no-store', headers: { Accept: 'application/vnd.github+json' } }
+      );
       if (res.ok) {
-        const url = (await res.text()).trim();
-        if (url) {
-          this._apiUrl = url;
+        const data = await res.json();
+        const b64 = (data.content || '').replace(/\s/g, '');
+        if (b64) {
+          const url = atob(b64).trim();
+          if (url) {
+            this._apiUrl = url;
+          }
         }
       }
     } catch {
