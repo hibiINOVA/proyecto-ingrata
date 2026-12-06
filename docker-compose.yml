@@ -34,6 +34,7 @@ services:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
       ASPNETCORE_URLS: http://+:8080
       ConnectionStrings__DefaultConnection: ${ConnectionStrings__DefaultConnection:?Define ConnectionStrings__DefaultConnection en .env}
+      ConnectionStrings__Default: ${ConnectionStrings__DefaultConnection}
       Jwt__Key: ${Jwt__Key:?Define Jwt__Key en .env}
       Jwt__ExpireMinutes: ${Jwt__ExpireMinutes:-30}
       Jwt__Issuer: ${Jwt__Issuer:-InventarioIngrata}

@@ -118,7 +118,10 @@ public sealed class MovimientoRepositorio : IMovimientoRepositorio
 
     public async Task<RespuestaPaginada<MovimientoDto>> ListarHistorialAsync(FiltroMovimientos filtros)
     {
-        var consulta = _db.Movimientos.AsNoTracking();
+        IQueryable<MovimientoEntity> consulta = _db.Movimientos.AsNoTracking()
+            .Include(m => m.Usuario)
+            .Include(m => m.Producto)
+            .Include(m => m.MovimientoOriginal);
 
         var desde = NormalizarDesde(filtros.Desde);
         var hasta = NormalizarHasta(filtros.Hasta);
