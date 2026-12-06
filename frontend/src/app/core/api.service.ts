@@ -1,7 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
-import { environment } from '../../environments/environment';
 import {
   Categoria,
   Dashboard,
@@ -12,12 +11,15 @@ import {
   ResultadoMovimiento,
   Usuario,
 } from './models';
+import { ConfigService } from './config.service';
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
-  private readonly base = environment.apiUrl;
+  constructor(private readonly http: HttpClient, private readonly config: ConfigService) {}
 
-  constructor(private readonly http: HttpClient) {}
+  private get base(): string {
+    return this.config.apiUrl;
+  }
 
   // ---------- Catálogo ----------
   getMarcas(activo?: boolean): Observable<Marca[]> {
