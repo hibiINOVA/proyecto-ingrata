@@ -15,7 +15,7 @@ export class ConfigService {
       return;
     }
     try {
-      const res = await fetch('url.txt?t=' + Date.now(), { cache: 'no-store' });
+      const res = await fetch('https://raw.githubusercontent.com/hibiINOVA/proyecto-ingrata/main/url.txt?t=' + Date.now(), { cache: 'no-store' });
       if (res.ok) {
         const url = (await res.text()).trim();
         if (url) {
