@@ -1,9 +1,8 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { BehaviorSubject, map, Observable, tap } from 'rxjs';
-import { environment } from '../../environments/environment';
+import { ConfigService } from './config.service';
 import { LoginResponse, UsuarioSesion } from './models';
-
 const CLAVE_TOKEN = 'ingrata_token';
 const CLAVE_REFRESH = 'ingrata_refresh';
 const CLAVE_USUARIO = 'ingrata_usuario';
@@ -17,7 +16,7 @@ export class AuthService {
   readonly sesion$ = this.estado.asObservable();
   readonly usuario$ = this.estado.pipe(map((estado) => estado.usuario));
 
-  constructor(private readonly http: HttpClient) {}
+  constructor(private readonly http: HttpClient, private readonly config: ConfigService) {}
 
   get token(): string | null {
     return this.estado.value.token;
@@ -61,7 +60,7 @@ export class AuthService {
 
   login(identificador: string, password: string): Observable<LoginResponse> {
     return this.http
-      .post<LoginResponse>(`${environment.apiUrl}/api/auth/login`, { identificador, password })
+      .post<LoginResponse>(`${this.config.apiUrl}/api/auth/login`, { identificador, password })
       .pipe(
         tap((respuesta) => {
           localStorage.setItem(CLAVE_TOKEN, respuesta.token);
@@ -78,7 +77,7 @@ export class AuthService {
       throw new Error('No hay token de refresh.');
     }
     return this.http
-      .post<LoginResponse>(`${environment.apiUrl}/api/auth/refresh`, { refreshToken })
+      .post<LoginResponse>(`${this.config.apiUrl}/api/auth/refresh`, { refreshToken })
       .pipe(
         tap((respuesta) => {
           localStorage.setItem(CLAVE_TOKEN, respuesta.token);
@@ -90,7 +89,7 @@ export class AuthService {
 
   cambiarContrasena(contrasenaActual: string, nuevaContrasena: string): Observable<{ mensaje: string }> {
     return this.http.post<{ mensaje: string }>(
-      `${environment.apiUrl}/api/auth/cambiar-contrasena`,
+      `${this.config.apiUrl}/api/auth/cambiar-contrasena`,
       { contrasenaActual, nuevaContrasena }
     );
   }
@@ -99,7 +98,7 @@ export class AuthService {
     const token = this.token;
     if (token) {
       this.http
-        .post(`${environment.apiUrl}/api/auth/logout`, {})
+        .post(`${this.config.apiUrl}/api/auth/logout`, {})
         .subscribe({ error: () => void 0 });
     }
     this.limpiar();
