@@ -1095,6 +1095,7 @@ p {
   .app-shell {
     display: grid;
     overflow: hidden;
+    height: 100vh;
     grid-template-columns: var(--sidebar) minmax(0, 1fr);
     grid-template-rows: 64px minmax(0, 1fr);
   }
@@ -1103,7 +1104,8 @@ p {
     grid-row: 1 / -1;
     display: flex;
     flex-direction: column;
-    min-height: 100vh;
+    min-height: 0;
+    overflow-y: auto;
     position: sticky;
     top: 0;
     padding: 1.25rem 1rem;
