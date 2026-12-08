@@ -1094,8 +1094,9 @@ p {
 @media (min-width: 1024px) {
   .app-shell {
     display: grid;
+    overflow: hidden;
     grid-template-columns: var(--sidebar) minmax(0, 1fr);
-    grid-template-rows: 64px minmax(calc(100vh - 64px), auto);
+    grid-template-rows: 64px minmax(0, 1fr);
   }
 
   .sidebar {
@@ -1233,6 +1234,7 @@ p {
   .contenido {
     grid-column: 2;
     padding: 2rem;
+    overflow-y: auto;
   }
 
   .nav-mobile {
